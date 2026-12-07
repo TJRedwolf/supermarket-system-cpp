@@ -1,6 +1,7 @@
 #include "Product.h"
 #include "Exceptions.h"
 
+#include <cctype>
 #include <iomanip>
 #include <ostream>
 #include <sstream>
@@ -31,6 +32,11 @@ void Product::setId(int id) {
 void Product::setName(const std::string& name) {
     if (name.empty()) {
         throw InvalidInputException("商品品名不能为空。");
+    }
+    for (unsigned char ch : name) {
+        if (std::isspace(ch)) {
+            throw InvalidInputException("商品品名不能包含空白字符。");
+        }
     }
     name_ = name;
 }

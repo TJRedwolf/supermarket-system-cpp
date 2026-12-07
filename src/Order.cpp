@@ -34,12 +34,6 @@ int Order::getTotalQuantity() const {
 }
 
 void Order::printReceipt() const {
-    auto formatMoney = [](double value) {
-        std::ostringstream oss;
-        oss << std::fixed << std::setprecision(2) << value;
-        return oss.str();
-    };
-
     std::cout << '\n' << ConsoleUI::titleText("==================== 购物小票 ====================") << '\n';
     std::cout << "订单编号：" << ConsoleUI::highlightText(orderId_) << '\n';
     std::cout << "下单时间：" << timestamp_ << '\n';
@@ -51,36 +45,40 @@ void Order::printReceipt() const {
         {"类别", 8, Align::Center},
         {"单价", 8, Align::Right},
         {"数量", 6, Align::Right},
-        {"小计", 10, Align::Right}
+        {"小计", 10, Align::Right},
+        {"优惠", 10, Align::Center}
     };
 
     std::vector<std::vector<std::string>> rows;
     rows.reserve(items_.size());
     for (const auto& item : items_) {
+        const double rawSub = item.unitPrice * static_cast<double>(item.quantity);
+        const std::string promo = (item.lineTotal + 1e-6 < rawSub)
+            ? ConsoleUI::warningText("活动优惠")
+            : "-";
         rows.push_back({
             std::to_string(item.productId),
             item.productName,
             item.category,
-            formatMoney(item.unitPrice),
+            ConsoleUI::formatMoney(item.unitPrice),
             std::to_string(item.quantity),
-            formatMoney(item.lineTotal)
+            ConsoleUI::formatMoney(item.lineTotal),
+            promo
         });
     }
     ConsoleUI::printTable(columns, rows);
 
     std::cout << "商品件数：" << getTotalQuantity() << " 件\n";
-    std::cout << "原价总额：" << formatMoney(originalTotal_) << " 元\n";
-    std::cout << "优惠节省：" << ConsoleUI::warningText(formatMoney(savedAmount_) + " 元") << '\n';
-    std::cout << "实付总额：" << ConsoleUI::successText(formatMoney(finalTotal_) + " 元") << '\n';
+    std::cout << "原价总额：" << ConsoleUI::formatMoney(originalTotal_) << " 元\n";
+    std::cout << "优惠节省：" << ConsoleUI::warningText(ConsoleUI::formatMoney(savedAmount_) + " 元") << '\n';
+    std::cout << "实付总额：" << ConsoleUI::successText(ConsoleUI::formatMoney(finalTotal_) + " 元") << '\n';
     std::cout << ConsoleUI::titleText("==================================================") << '\n';
 }
 
 // --- OrderManager 订单持久化与统计 ---
 
 OrderManager::OrderManager(std::string filePath)
-    : filePath_(std::move(filePath)) {
-    load();
-}
+    : filePath_(std::move(filePath)) {}
 
 void OrderManager::load() {
     orders_.clear();
@@ -252,12 +250,6 @@ void OrderManager::printUserOrderHistory(const std::string& username) const {
         return;
     }
 
-    auto formatMoney = [](double value) {
-        std::ostringstream oss;
-        oss << std::fixed << std::setprecision(2) << value;
-        return oss.str();
-    };
-
     std::cout << '\n' << ConsoleUI::titleText("========== 历史订单 (" + username + ") ==========") << '\n';
     const std::vector<TableColumn> columns = {
         {"订单编号", 18, Align::Left},
@@ -275,9 +267,9 @@ void OrderManager::printUserOrderHistory(const std::string& username) const {
             order.getOrderId(),
             order.getTimestamp(),
             std::to_string(order.getTotalQuantity()),
-            formatMoney(order.getOriginalTotal()),
-            ConsoleUI::warningText(formatMoney(order.getSavedAmount())),
-            ConsoleUI::successText(formatMoney(order.getFinalTotal()))
+            ConsoleUI::formatMoney(order.getOriginalTotal()),
+            ConsoleUI::warningText(ConsoleUI::formatMoney(order.getSavedAmount())),
+            ConsoleUI::successText(ConsoleUI::formatMoney(order.getFinalTotal()))
         });
     }
     ConsoleUI::printTable(columns, rows);
@@ -285,16 +277,10 @@ void OrderManager::printUserOrderHistory(const std::string& username) const {
 }
 
 void OrderManager::printRevenueReport() const {
-    auto formatMoney = [](double value) {
-        std::ostringstream oss;
-        oss << std::fixed << std::setprecision(2) << value;
-        return oss.str();
-    };
-
     std::cout << '\n' << ConsoleUI::titleText("========== 订单流水与品类营收统计 ==========") << '\n';
     std::cout << "累计订单数：" << ConsoleUI::highlightText(std::to_string(orders_.size())) << " 笔\n";
-    std::cout << "全店总流水：" << ConsoleUI::successText(formatMoney(getTotalRevenue()) + " 元") << '\n';
-    std::cout << "顾客累计省：" << ConsoleUI::warningText(formatMoney(getTotalSaved()) + " 元") << '\n';
+    std::cout << "全店总流水：" << ConsoleUI::successText(ConsoleUI::formatMoney(getTotalRevenue()) + " 元") << '\n';
+    std::cout << "顾客累计省：" << ConsoleUI::warningText(ConsoleUI::formatMoney(getTotalSaved()) + " 元") << '\n';
 
     const auto stats = getCategoryRevenueStats();
     const std::vector<TableColumn> columns = {
@@ -308,8 +294,8 @@ void OrderManager::printRevenueReport() const {
     for (const auto& s : stats) {
         rows.push_back({
             s.category,
-            ConsoleUI::successText(formatMoney(s.revenue)),
-            formatMoney(s.percentage) + "%"
+            ConsoleUI::successText(ConsoleUI::formatMoney(s.revenue)),
+            ConsoleUI::formatMoney(s.percentage) + "%"
         });
     }
     ConsoleUI::printTable(columns, rows);

@@ -5,12 +5,30 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <sstream>
 #include <thread>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace supermarket {
+
+void ConsoleUI::initConsole() {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+    HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (hOut != INVALID_HANDLE_VALUE) {
+        DWORD mode = 0;
+        if (GetConsoleMode(hOut, &mode)) {
+            SetConsoleMode(hOut, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        }
+    }
+#endif
+}
 
 void ConsoleUI::clear() {
 #ifdef _WIN32
@@ -38,6 +56,12 @@ void ConsoleUI::loading(const std::string& label, int dots, unsigned int interva
         sleepMs(intervalMs);
     }
     std::cout << '\n';
+}
+
+std::string ConsoleUI::formatMoney(double value) {
+    std::ostringstream oss;
+    oss << std::fixed << std::setprecision(2) << value;
+    return oss.str();
 }
 
 bool ConsoleUI::isColorEnabled() {

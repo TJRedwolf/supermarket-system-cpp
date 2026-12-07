@@ -280,12 +280,6 @@ void ShoppingCart::display(const std::string& title) const {
         return;
     }
 
-    auto formatMoney = [](double value) {
-        std::ostringstream oss;
-        oss << std::fixed << std::setprecision(2) << value;
-        return oss.str();
-    };
-
     std::cout << '\n' << ConsoleUI::titleText("========== " + title + " ==========") << '\n';
     const std::vector<TableColumn> columns = {
         {"序号", 6, Align::Right},
@@ -304,9 +298,9 @@ void ShoppingCart::display(const std::string& title) const {
             std::to_string(index),
             std::to_string(item.getProductId()),
             item.getProductName(),
-            formatMoney(item.getUnitPrice()),
+            ConsoleUI::formatMoney(item.getUnitPrice()),
             std::to_string(item.getQuantity()),
-            ConsoleUI::successText(formatMoney(item.getSubtotal()))
+            ConsoleUI::successText(ConsoleUI::formatMoney(item.getSubtotal()))
         });
         ++index;
     }

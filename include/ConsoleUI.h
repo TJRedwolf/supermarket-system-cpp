@@ -50,12 +50,14 @@ public:
     ConsoleUI() = delete;
 
     // --- 终端控制与延时工具 ---
+    static void initConsole();
     static void clear();
     static void pause(const std::string& prompt = "按回车键继续...");
     static void sleepMs(unsigned int ms);
     static void loading(const std::string& label = "--- 加载中",
                         int dots = 6,
                         unsigned int intervalMs = 75);
+    static std::string formatMoney(double value);
 
     // --- ANSI 彩色输出辅助（遵循 NO_COLOR / TERM=dumb，无全局可变状态） ---
     static bool isColorEnabled();

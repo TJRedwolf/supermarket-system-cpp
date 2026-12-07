@@ -5,6 +5,7 @@
 #include "Templates.h"
 
 #include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -201,36 +202,11 @@ bool Inventory::removeProductById(int id) {
 }
 
 void Inventory::sort(SortMode mode) {
-    // 使用 std::sort + lambda 支持 5 种排序维度，主关键字相同时按货号稳定兜底
+    // 使用 std::sort + 共享比较器 compareByMode 支持 5 种排序维度
     std::sort(products_.begin(), products_.end(),
               [mode](const std::unique_ptr<Product>& a,
                      const std::unique_ptr<Product>& b) {
-                  switch (mode) {
-                      case SortMode::ByPriceAsc:
-                          if (a->getSellPrice() != b->getSellPrice()) {
-                              return a->getSellPrice() < b->getSellPrice();
-                          }
-                          break;
-                      case SortMode::ByPriceDesc:
-                          if (a->getSellPrice() != b->getSellPrice()) {
-                              return a->getSellPrice() > b->getSellPrice();
-                          }
-                          break;
-                      case SortMode::BySoldDesc:
-                          if (a->getSold() != b->getSold()) {
-                              return a->getSold() > b->getSold();
-                          }
-                          break;
-                      case SortMode::ByStockAsc:
-                          if (a->getStock() != b->getStock()) {
-                              return a->getStock() < b->getStock();
-                          }
-                          break;
-                      case SortMode::ById:
-                      default:
-                          break;
-                  }
-                  return a->getId() < b->getId();
+                  return compareByMode(a.get(), b.get(), mode);
               });
 }
 
@@ -273,35 +249,39 @@ std::vector<const Product*> Inventory::collectPointers() const {
     return ptrs;
 }
 
+bool Inventory::compareByMode(const Product* a, const Product* b, SortMode mode) {
+    switch (mode) {
+        case SortMode::ByPriceAsc:
+            if (a->getSellPrice() != b->getSellPrice()) {
+                return a->getSellPrice() < b->getSellPrice();
+            }
+            break;
+        case SortMode::ByPriceDesc:
+            if (a->getSellPrice() != b->getSellPrice()) {
+                return a->getSellPrice() > b->getSellPrice();
+            }
+            break;
+        case SortMode::BySoldDesc:
+            if (a->getSold() != b->getSold()) {
+                return a->getSold() > b->getSold();
+            }
+            break;
+        case SortMode::ByStockAsc:
+            if (a->getStock() != b->getStock()) {
+                return a->getStock() < b->getStock();
+            }
+            break;
+        case SortMode::ById:
+        default:
+            break;
+    }
+    return a->getId() < b->getId();
+}
+
 std::vector<const Product*> Inventory::sortedPointers(SortMode mode) const {
     std::vector<const Product*> ptrs = collectPointers();
     std::sort(ptrs.begin(), ptrs.end(), [mode](const Product* a, const Product* b) {
-        switch (mode) {
-            case SortMode::ByPriceAsc:
-                if (a->getSellPrice() != b->getSellPrice()) {
-                    return a->getSellPrice() < b->getSellPrice();
-                }
-                break;
-            case SortMode::ByPriceDesc:
-                if (a->getSellPrice() != b->getSellPrice()) {
-                    return a->getSellPrice() > b->getSellPrice();
-                }
-                break;
-            case SortMode::BySoldDesc:
-                if (a->getSold() != b->getSold()) {
-                    return a->getSold() > b->getSold();
-                }
-                break;
-            case SortMode::ByStockAsc:
-                if (a->getStock() != b->getStock()) {
-                    return a->getStock() < b->getStock();
-                }
-                break;
-            case SortMode::ById:
-            default:
-                break;
-        }
-        return a->getId() < b->getId();
+        return compareByMode(a, b, mode);
     });
     return ptrs;
 }
@@ -332,19 +312,15 @@ void Inventory::printTable(const std::vector<const Product*>& items,
         row.push_back(item->getCategory());
 
         if (showCost) {
-            std::ostringstream ossCost;
-            ossCost << std::fixed << std::setprecision(2) << item->getCostPrice();
-            row.push_back(ossCost.str());
+            row.push_back(ConsoleUI::formatMoney(item->getCostPrice()));
         }
 
-        std::ostringstream ossPrice;
-        ossPrice << std::fixed << std::setprecision(2) << item->getSellPrice();
-        row.push_back(ossPrice.str());
+        row.push_back(ConsoleUI::formatMoney(item->getSellPrice()));
 
         std::string stockStr = std::to_string(item->getStock());
         if (item->getStock() == 0) {
             stockStr = ConsoleUI::errorText(stockStr);
-        } else if (item->getStock() < 15) {
+        } else if (item->getStock() < kDefaultLowStockThreshold) {
             stockStr = ConsoleUI::warningText(stockStr);
         }
         row.push_back(stockStr);
@@ -367,8 +343,11 @@ void Inventory::interactiveAdd() {
         if (name == "0") {
             break;
         }
-        if (name.find(' ') != std::string::npos) {
-            std::cout << "品名不能包含空格，请重新输入。\n";
+        const bool hasBlank = std::any_of(name.begin(), name.end(), [](unsigned char ch) {
+            return std::isspace(ch) != 0;
+        });
+        if (hasBlank) {
+            std::cout << "品名不能包含空白字符，请重新输入。\n";
             continue;
         }
 
@@ -386,20 +365,27 @@ void Inventory::interactiveAdd() {
 
         int id = nextId();
         if (catChoice == 1) {
-            int shelfLife = ConsoleUI::inputInt("请输入保质期天数：", 1, 36500);
+            int shelfLife = ConsoleUI::inputInt("请输入保质期天数：", 1, 3650);
             char nearCh = ConsoleUI::inputChar("是否临期(8折)? (y/n)：", true);
             bool nearExpiry = (nearCh == 'y' || nearCh == 'Y');
             products_.push_back(std::make_unique<FoodProduct>(
                 id, name, costPrice, sellPrice, stock, 0, shelfLife, nearExpiry));
         } else if (catChoice == 2) {
-            int shelfLife = ConsoleUI::inputInt("请输入保质期天数：", 1, 36500);
-            int volumeMl = ConsoleUI::inputInt("请输入容量(ml)：", 1, 100000);
+            int shelfLife = ConsoleUI::inputInt("请输入保质期天数：", 1, 3650);
+            int volumeMl = ConsoleUI::inputInt("请输入容量(ml)：", 1, 50000);
             products_.push_back(std::make_unique<BeverageProduct>(
                 id, name, costPrice, sellPrice, stock, 0, shelfLife, volumeMl));
         } else {
-            std::string spec = ConsoleUI::inputString("请输入规格/材质：", false);
-            if (spec.find(' ') != std::string::npos) {
-                spec = "标准";
+            std::string spec;
+            while (true) {
+                spec = ConsoleUI::inputString("请输入规格/材质（不含空白字符）：", false);
+                const bool specBlank = std::any_of(spec.begin(), spec.end(), [](unsigned char ch) {
+                    return std::isspace(ch) != 0;
+                });
+                if (!specBlank) {
+                    break;
+                }
+                ConsoleUI::printWarning("规格/材质不能包含空白字符，请重新输入。");
             }
             products_.push_back(std::make_unique<DailyProduct>(
                 id, name, costPrice, sellPrice, stock, 0, spec));
@@ -408,20 +394,71 @@ void Inventory::interactiveAdd() {
     }
 }
 
+void Inventory::displayPagedProducts(const std::vector<const Product*>& items,
+                                     bool showCost,
+                                     const std::string& title) const {
+    constexpr std::size_t kPageSize = 8;
+    if (items.size() <= kPageSize) {
+        printTable(items, showCost, false);
+        return;
+    }
+
+    PagedView<const Product*> pager(items, kPageSize);
+    while (true) {
+        std::cout << '\n'
+                  << ConsoleUI::titleText("=== " + title + " [第 " +
+                                          std::to_string(pager.currentPage()) + "/" +
+                                          std::to_string(pager.totalPages()) + " 页，共 " +
+                                          std::to_string(pager.totalItems()) + " 件] ===")
+                  << '\n';
+        printTable(pager.currentPageItems(), showCost, false);
+        std::cout << "操作：[n]下一页  [p]上一页  [g]跳转  [q]返回\n";
+        char cmd = ConsoleUI::inputChar("请选择分页操作（默认 q 返回）：", true);
+        if (cmd == '\0' || cmd == 'q' || cmd == 'Q') {
+            break;
+        }
+        if (cmd == 'n' || cmd == 'N') {
+            if (!pager.nextPage()) {
+                ConsoleUI::printWarning("已经是最后一页。");
+            }
+        } else if (cmd == 'p' || cmd == 'P') {
+            if (!pager.prevPage()) {
+                ConsoleUI::printWarning("已经是第一页。");
+            }
+        } else if (cmd == 'g' || cmd == 'G') {
+            std::size_t target = inputNumber<std::size_t>(
+                "请输入目标页码 (1-" + std::to_string(pager.totalPages()) + ")：",
+                1,
+                pager.totalPages());
+            pager.goToPage(target);
+        } else {
+            ConsoleUI::printWarning("无效分页指令，请输入 n / p / g / q。");
+        }
+    }
+}
+
 void Inventory::showAdminProducts(bool askSort) {
     if (warnIfEmpty()) {
         return;
     }
-    SortMode mode = askSort ? chooseSortMode() : SortMode::ById;
-    printTable(askSort ? sortedPointers(mode) : collectPointers(), true, false);
+    if (askSort) {
+        SortMode mode = chooseSortMode();
+        displayPagedProducts(sortedPointers(mode), true, "库存商品列表");
+        return;
+    }
+    printTable(collectPointers(), true, false);
 }
 
 void Inventory::showUserProducts(bool askSort) {
     if (warnIfEmpty()) {
         return;
     }
-    SortMode mode = askSort ? chooseSortMode() : SortMode::ById;
-    printTable(askSort ? sortedPointers(mode) : collectPointers(), false, false);
+    if (askSort) {
+        SortMode mode = chooseSortMode();
+        displayPagedProducts(sortedPointers(mode), false, "在售商品列表");
+        return;
+    }
+    printTable(collectPointers(), false, false);
 }
 
 void Inventory::interactiveQuery(bool showCost) const {
@@ -580,29 +617,21 @@ void Inventory::showSalesReport() const {
     const double stockValue = getTotalStockValue();
     const double salesMoney = getTotalSalesRevenue();
     const double profit = getTotalProfit();
-    const std::size_t lowStockCount = countLowStock(15);
+    const std::size_t lowStockCount = countLowStock(kDefaultLowStockThreshold);
 
-    std::cout << '\n' << ConsoleUI::titleText("========== 销售统计 ==========") << '\n';
+    std::cout << '\n' << ConsoleUI::titleText("========== 销售统计（按现行标价估算） ==========") << '\n';
     printTable(collectPointers(), true, true);
 
-    std::cout << std::fixed << std::setprecision(2);
-    std::cout << "库存总成本：" << stockCost << " 元\n";
-    std::cout << "库存总价值：" << stockValue << " 元\n";
-    std::cout << "已实现销售额：" << ConsoleUI::successText(
-        [&]() {
-            std::ostringstream oss;
-            oss << std::fixed << std::setprecision(2) << salesMoney << " 元";
-            return oss.str();
-        }()) << '\n';
-    std::cout << "已实现利润：" << ConsoleUI::successText(
-        [&]() {
-            std::ostringstream oss;
-            oss << std::fixed << std::setprecision(2) << profit << " 元";
-            return oss.str();
-        }()) << '\n';
+    std::cout << "库存总成本：" << ConsoleUI::formatMoney(stockCost) << " 元\n";
+    std::cout << "库存总价值：" << ConsoleUI::formatMoney(stockValue) << " 元\n";
+    std::cout << "按现价估算销售额：" << ConsoleUI::successText(ConsoleUI::formatMoney(salesMoney) + " 元") << '\n';
+    std::cout << "按现价估算毛利润：" << ConsoleUI::successText(ConsoleUI::formatMoney(profit) + " 元") << '\n';
+    std::cout << ConsoleUI::colorize("注：未计入临期/满件/VIP 折扣，实际成交额请以“订单流水与分类营收统计”为准。",
+                                     ConsoleColor::Dim) << '\n';
     if (lowStockCount > 0) {
         std::cout << ConsoleUI::warningText(
-            "低库存预警(<15件)：" + std::to_string(lowStockCount) + " 种商品，请及时补货！")
+            "低库存预警(<" + std::to_string(kDefaultLowStockThreshold) + "件)：" +
+            std::to_string(lowStockCount) + " 种商品，请及时补货！")
                   << '\n';
     }
 }

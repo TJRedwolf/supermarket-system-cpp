@@ -1,11 +1,13 @@
+#include "ConsoleUI.h"
 #include "Exceptions.h"
 #include "SupermarketApp.h"
 
 #include <exception>
 #include <iostream>
 
-// 程序入口：构造 SupermarketApp 并执行顶层异常兜底，确保异常安全退出
+// 程序入口：初始化终端编码并构造 SupermarketApp 执行顶层异常兜底
 int main() {
+    supermarket::ConsoleUI::initConsole();
     try {
         supermarket::SupermarketApp app;
         app.run();

@@ -4,28 +4,12 @@
 #include "Exceptions.h"
 #include "Templates.h"
 
-#include <iomanip>
 #include <iostream>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace supermarket {
-
-namespace {
-
-constexpr int kLowStockThreshold = 15; // 管理员低库存预警阈值
-
-// 金额格式化为两位小数字符串，供表格与提示复用
-
-std::string formatDecimal(double value) {
-    std::ostringstream oss;
-    oss << std::fixed << std::setprecision(2) << value;
-    return oss.str();
-}
-
-} // namespace
 
 SupermarketApp::SupermarketApp()
     : inventory_("inventory.txt")
@@ -129,14 +113,14 @@ int SupermarketApp::userMenu() const {
 }
 
 int SupermarketApp::adminMenu() const {
-    const std::size_t lowCount = inventory_.countLowStock(kLowStockThreshold);
+    const std::size_t lowCount = inventory_.countLowStock(Inventory::kDefaultLowStockThreshold);
     const std::string roleName = currentUser_ ? currentUser_->getRoleName() : "管理员";
     const std::string username = currentUser_ ? currentUser_->getUsername() : "admin";
     ConsoleUI::printStatusBar(
         "超市管理系统",
         roleName,
         username,
-        "低库存预警(<" + std::to_string(kLowStockThreshold) + "): " +
+        "低库存预警(<" + std::to_string(Inventory::kDefaultLowStockThreshold) + "): " +
             std::to_string(lowCount) + " 种");
     ConsoleUI::printHeader("管理员菜单", 36);
     std::cout << "1. 建立库存信息\n";
@@ -266,15 +250,17 @@ void SupermarketApp::runUserSession() {
 
 void SupermarketApp::showLowStockAlert() const {
     // 管理员登录首页自动检索低于阈值的商品，并以 Unicode 表格高亮展示
-    std::vector<const Product*> lowStockItems = inventory_.getLowStockProducts(kLowStockThreshold);
+    std::vector<const Product*> lowStockItems =
+        inventory_.getLowStockProducts(Inventory::kDefaultLowStockThreshold);
     if (lowStockItems.empty()) {
         ConsoleUI::printSuccess("当前所有商品库存充足（均 >= " +
-                                std::to_string(kLowStockThreshold) + " 件）。");
+                                std::to_string(Inventory::kDefaultLowStockThreshold) + " 件）。");
         return;
     }
 
     ConsoleUI::printWarning("库存预警：当前共有 " + std::to_string(lowStockItems.size()) +
-                            " 种商品库存低于 " + std::to_string(kLowStockThreshold) +
+                            " 种商品库存低于 " +
+                            std::to_string(Inventory::kDefaultLowStockThreshold) +
                             " 件，请及时补货！");
 
     std::vector<TableColumn> columns = {
@@ -299,7 +285,7 @@ void SupermarketApp::showLowStockAlert() const {
             p->getName(),
             p->getCategory(),
             coloredStock,
-            formatDecimal(p->getSellPrice())
+            ConsoleUI::formatMoney(p->getSellPrice())
         });
     }
     ConsoleUI::printTable(columns, rows);
@@ -438,9 +424,16 @@ void SupermarketApp::updateCartQuantity() {
         "请输入要修改的商品序号：", 1, static_cast<int>(cart_.size()));
     const CartItem& item = cart_.getItemAt(static_cast<std::size_t>(index));
     const Product* product = inventory_.findById(item.getProductId());
-    int availableStock = (product != nullptr) ? product->getStock() : -1;
-    int newQuantity = ConsoleUI::inputInt("请输入新的数量：");
-    cart_.updateQuantityByIndex(static_cast<std::size_t>(index), newQuantity, availableStock);
+    if (product == nullptr) {
+        ConsoleUI::printWarning("该商品已下架，请先从购物车删除！");
+        return;
+    }
+    if (product->getStock() <= 0) {
+        ConsoleUI::printWarning("该商品已售罄，请先从购物车删除！");
+        return;
+    }
+    int newQuantity = ConsoleUI::inputInt("请输入新的数量：", 1, product->getStock());
+    cart_.updateQuantityByIndex(static_cast<std::size_t>(index), newQuantity, product->getStock());
     cart_.save();
     ConsoleUI::printSuccess("数量已修改！");
 }
@@ -510,9 +503,8 @@ void SupermarketApp::checkout() {
     const double originalTotal = cart_.getTotalAmount();
     const double discountRate = currentUser_ ? currentUser_->getDiscountRate() : 1.0;
     const double payable = rawTotal * discountRate;
-    std::cout << std::fixed << std::setprecision(2);
     if (rawTotal < originalTotal - 1e-6) {
-        std::cout << ConsoleUI::highlightText("商品活动优惠后小计：" + formatDecimal(rawTotal) + " 元")
+        std::cout << ConsoleUI::highlightText("商品活动优惠后小计：" + ConsoleUI::formatMoney(rawTotal) + " 元")
                   << "\n";
     }
     if (discountRate < 1.0 && currentUser_) {
@@ -521,7 +513,7 @@ void SupermarketApp::checkout() {
                          std::to_string(static_cast<int>(discountRate * 100 + 0.5)) + "% 折扣")
                   << "\n";
     }
-    std::cout << ConsoleUI::titleText("应付金额：" + formatDecimal(payable) + " 元") << "\n";
+    std::cout << ConsoleUI::titleText("应付金额：" + ConsoleUI::formatMoney(payable) + " 元") << "\n";
     double pay = inputNumber<double>("请输入实付金额：", 0.0, 1e9);
     if (pay + 1e-6 < payable) {
         ConsoleUI::printWarning("金额不足，交易取消，购物车保留。");
@@ -582,8 +574,7 @@ void SupermarketApp::checkout() {
     }
 
     order.printReceipt();
-    std::cout << std::fixed << std::setprecision(2)
-              << "找零：" << (pay - payable) << " 元\n";
+    std::cout << "找零：" << ConsoleUI::formatMoney(pay - payable) << " 元\n";
     ConsoleUI::printSuccess("结算成功，感谢您的光临！");
 }
 
@@ -613,6 +604,9 @@ void SupermarketApp::handleChangePassword() {
     std::string newPassword = ConsoleUI::inputString("请输入新密码：");
     std::string confirmPassword = ConsoleUI::inputString("请再次输入新密码：");
     if (accountManager_.changePassword(oldPassword, newPassword, confirmPassword)) {
+        if (currentUser_) {
+            currentUser_->setPassword(newPassword);
+        }
         ConsoleUI::printSuccess("密码修改成功！");
     } else {
         ConsoleUI::printError("原密码错误！");

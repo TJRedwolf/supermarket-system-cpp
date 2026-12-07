@@ -53,8 +53,9 @@ public:
     void listProducts(const std::string& category, bool showCost = false) const;
 
     // --- STL 算法统计与低库存预警（count_if / accumulate） ---
-    std::size_t countLowStock(int threshold = 10) const;
-    std::vector<const Product*> getLowStockProducts(int threshold = 10) const;
+    static constexpr int kDefaultLowStockThreshold = 15;
+    std::size_t countLowStock(int threshold = kDefaultLowStockThreshold) const;
+    std::vector<const Product*> getLowStockProducts(int threshold = kDefaultLowStockThreshold) const;
     double getTotalStockCost() const;
     double getTotalStockValue() const;
     double getTotalSalesRevenue() const;
@@ -86,11 +87,15 @@ private:
 
     bool warnIfEmpty() const;
     SortMode chooseSortMode() const;
+    static bool compareByMode(const Product* a, const Product* b, SortMode mode);
     std::vector<const Product*> collectPointers() const;
     std::vector<const Product*> sortedPointers(SortMode mode) const;
     void printTable(const std::vector<const Product*>& items,
                     bool showCost,
                     bool showSold) const;
+    void displayPagedProducts(const std::vector<const Product*>& items,
+                              bool showCost,
+                              const std::string& title) const;
     void interactiveQuery(bool showCost) const;
 };
 

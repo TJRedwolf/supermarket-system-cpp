@@ -8,9 +8,7 @@
 namespace supermarket {
 
 AccountManager::AccountManager(std::string filePath)
-    : filePath_(std::move(filePath)) {
-    loadUsers();
-}
+    : filePath_(std::move(filePath)) {}
 
 void AccountManager::loadUsers() {
     users_.clear();

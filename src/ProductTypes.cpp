@@ -1,6 +1,7 @@
 #include "ProductTypes.h"
 #include "Exceptions.h"
 
+#include <cctype>
 #include <sstream>
 
 namespace supermarket {
@@ -58,6 +59,11 @@ DailyProduct::DailyProduct(int id,
 void DailyProduct::setSpec(const std::string& spec) {
     if (spec.empty()) {
         throw InvalidInputException("日用品规格不能为空。");
+    }
+    for (unsigned char ch : spec) {
+        if (std::isspace(ch)) {
+            throw InvalidInputException("日用品规格不能包含空白字符。");
+        }
     }
     spec_ = spec;
 }
