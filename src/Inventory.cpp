@@ -273,6 +273,39 @@ std::vector<const Product*> Inventory::collectPointers() const {
     return ptrs;
 }
 
+std::vector<const Product*> Inventory::sortedPointers(SortMode mode) const {
+    std::vector<const Product*> ptrs = collectPointers();
+    std::sort(ptrs.begin(), ptrs.end(), [mode](const Product* a, const Product* b) {
+        switch (mode) {
+            case SortMode::ByPriceAsc:
+                if (a->getSellPrice() != b->getSellPrice()) {
+                    return a->getSellPrice() < b->getSellPrice();
+                }
+                break;
+            case SortMode::ByPriceDesc:
+                if (a->getSellPrice() != b->getSellPrice()) {
+                    return a->getSellPrice() > b->getSellPrice();
+                }
+                break;
+            case SortMode::BySoldDesc:
+                if (a->getSold() != b->getSold()) {
+                    return a->getSold() > b->getSold();
+                }
+                break;
+            case SortMode::ByStockAsc:
+                if (a->getStock() != b->getStock()) {
+                    return a->getStock() < b->getStock();
+                }
+                break;
+            case SortMode::ById:
+            default:
+                break;
+        }
+        return a->getId() < b->getId();
+    });
+    return ptrs;
+}
+
 void Inventory::printTable(const std::vector<const Product*>& items,
                            bool showCost,
                            bool showSold) const {
@@ -379,20 +412,16 @@ void Inventory::showAdminProducts(bool askSort) {
     if (warnIfEmpty()) {
         return;
     }
-    if (askSort) {
-        sort(chooseSortMode());
-    }
-    printTable(collectPointers(), true, false);
+    SortMode mode = askSort ? chooseSortMode() : SortMode::ById;
+    printTable(askSort ? sortedPointers(mode) : collectPointers(), true, false);
 }
 
 void Inventory::showUserProducts(bool askSort) {
     if (warnIfEmpty()) {
         return;
     }
-    if (askSort) {
-        sort(chooseSortMode());
-    }
-    printTable(collectPointers(), false, false);
+    SortMode mode = askSort ? chooseSortMode() : SortMode::ById;
+    printTable(askSort ? sortedPointers(mode) : collectPointers(), false, false);
 }
 
 void Inventory::interactiveQuery(bool showCost) const {

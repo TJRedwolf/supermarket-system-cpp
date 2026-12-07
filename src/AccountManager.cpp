@@ -3,7 +3,6 @@
 
 #include <cctype>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
 
 namespace supermarket {
@@ -152,11 +151,6 @@ std::unique_ptr<User> AccountManager::recordPurchase(const std::string& username
             auto upgraded = std::make_unique<VipCustomer>(
                 cust->getUsername(), cust->getPassword(), totalSpent, level, points);
             users_[idx] = std::move(upgraded);
-            std::cout << std::fixed << std::setprecision(2)
-                      << "恭喜 " << username << "！累计消费满 "
-                      << VipCustomer::kVipUpgradeThreshold
-                      << " 元，已自动升级为 VIP会员(" << level << "级)！\n"
-                      << std::defaultfloat;
         }
         saveUsers();
         return users_[idx]->clone();

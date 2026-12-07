@@ -399,7 +399,13 @@ void SupermarketApp::addToCart() {
         ConsoleUI::printWarning("该商品已售罄！");
         return;
     }
-    int quantity = ConsoleUI::inputInt("请输入购买数量：", 1, product->getStock());
+    const int inCart = cart_.getItemQuantity(product->getId());
+    const int remaining = product->getStock() - inCart;
+    if (remaining <= 0) {
+        ConsoleUI::printWarning("该商品在购物车中的数量已达库存上限！");
+        return;
+    }
+    int quantity = ConsoleUI::inputInt("请输入购买数量：", 1, remaining);
     cart_.addItem(product->getId(),
                   product->getName(),
                   product->getSellPrice(),

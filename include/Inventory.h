@@ -87,6 +87,7 @@ private:
     bool warnIfEmpty() const;
     SortMode chooseSortMode() const;
     std::vector<const Product*> collectPointers() const;
+    std::vector<const Product*> sortedPointers(SortMode mode) const;
     void printTable(const std::vector<const Product*>& items,
                     bool showCost,
                     bool showSold) const;

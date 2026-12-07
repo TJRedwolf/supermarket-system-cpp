@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <thread>
 
 namespace supermarket {
@@ -408,8 +409,9 @@ int ConsoleUI::inputInt(const std::string& prompt, int minVal, int maxVal) {
         if (val >= minVal && val <= maxVal) {
             return val;
         }
-        printWarning("输入超出范围 [" + std::to_string(minVal) + ", " +
-                     std::to_string(maxVal) + "]，请重新输入。");
+        std::ostringstream oss;
+        oss << "输入超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。";
+        printWarning(oss.str());
     }
 }
 
@@ -433,8 +435,9 @@ double ConsoleUI::inputDouble(const std::string& prompt, double minVal, double m
         if (val >= minVal && val <= maxVal) {
             return val;
         }
-        printWarning("输入超出范围 [" + std::to_string(minVal) + ", " +
-                     std::to_string(maxVal) + "]，请重新输入。");
+        std::ostringstream oss;
+        oss << "输入超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。";
+        printWarning(oss.str());
     }
 }
 
