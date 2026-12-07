@@ -1,6 +1,8 @@
 #ifndef CART_ITEM_H
 #define CART_ITEM_H
 
+#include <iomanip>
+#include <ostream>
 #include <string>
 #include <utility>
 
@@ -33,6 +35,27 @@ public:
     void addQuantity(int delta) { quantity_ += delta; }
 
     double getSubtotal() const { return unitPrice_ * static_cast<double>(quantity_); }
+
+    bool operator==(const CartItem& other) const {
+        return productId_ == other.productId_;
+    }
+
+    bool operator!=(const CartItem& other) const {
+        return !(*this == other);
+    }
+
+    friend std::ostream& operator<<(std::ostream& os, const CartItem& item) {
+        const auto oldFlags = os.flags();
+        const auto oldPrec = os.precision();
+        os << std::fixed << std::setprecision(2)
+           << "[货号:" << item.productId_ << "] " << item.productName_
+           << " x " << item.quantity_
+           << " (单价: " << item.unitPrice_
+           << ", 小计: " << item.getSubtotal() << ")";
+        os.flags(oldFlags);
+        os.precision(oldPrec);
+        return os;
+    }
 
 private:
     int productId_ = 0;

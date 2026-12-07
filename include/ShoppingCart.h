@@ -73,6 +73,22 @@ public:
                                    int newQuantity,
                                    int availableStock = -1);
 
+    /**
+     * @brief Adds or merges a CartItem into the cart.
+     * @throws InvalidInputException if quantity <= 0, unitPrice < 0, or productName is empty.
+     */
+    ShoppingCart& operator+=(const CartItem& item);
+
+    /**
+     * @brief Deducts item.getQuantity() from matching productId (removes if <= 0 remaining).
+     */
+    ShoppingCart& operator-=(const CartItem& item);
+
+    /**
+     * @brief Removes all quantities of the item with the given productId.
+     */
+    ShoppingCart& operator-=(int productId);
+
     void clear();
 
     bool isEmpty() const { return items_.empty(); }

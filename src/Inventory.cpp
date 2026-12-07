@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <numeric>
 #include <sstream>
 
 namespace supermarket {
@@ -46,21 +47,19 @@ void Inventory::save() const {
 }
 
 Product* Inventory::findById(int id) {
-    for (const auto& product : products_) {
-        if (product->getId() == id) {
-            return product.get();
-        }
-    }
-    return nullptr;
+    auto it = std::find_if(products_.begin(), products_.end(),
+                           [id](const std::unique_ptr<Product>& p) {
+                               return p->getId() == id;
+                           });
+    return it != products_.end() ? it->get() : nullptr;
 }
 
 const Product* Inventory::findById(int id) const {
-    for (const auto& product : products_) {
-        if (product->getId() == id) {
-            return product.get();
-        }
-    }
-    return nullptr;
+    auto it = std::find_if(products_.begin(), products_.end(),
+                           [id](const std::unique_ptr<Product>& p) {
+                               return p->getId() == id;
+                           });
+    return it != products_.end() ? it->get() : nullptr;
 }
 
 std::vector<const Product*> Inventory::findByName(const std::string& name) const {
@@ -71,6 +70,98 @@ std::vector<const Product*> Inventory::findByName(const std::string& name) const
         }
     }
     return matches;
+}
+
+Product* Inventory::findProduct(int id) {
+    return findById(id);
+}
+
+const Product* Inventory::findProduct(int id) const {
+    return findById(id);
+}
+
+std::vector<const Product*> Inventory::findProduct(const std::string& keyword) const {
+    std::vector<const Product*> matches;
+    if (keyword.empty()) {
+        return matches;
+    }
+    for (const auto& product : products_) {
+        if (product->getName().find(keyword) != std::string::npos ||
+            product->getCategory().find(keyword) != std::string::npos) {
+            matches.push_back(product.get());
+        }
+    }
+    return matches;
+}
+
+void Inventory::listProducts(bool showCost) const {
+    if (warnIfEmpty()) {
+        return;
+    }
+    printTable(collectPointers(), showCost, false);
+}
+
+void Inventory::listProducts(const std::string& category, bool showCost) const {
+    if (warnIfEmpty()) {
+        return;
+    }
+    std::vector<const Product*> filtered;
+    for (const auto& product : products_) {
+        if (product->getCategory() == category) {
+            filtered.push_back(product.get());
+        }
+    }
+    if (filtered.empty()) {
+        std::cout << "该类别暂无商品：" << category << '\n';
+        return;
+    }
+    printTable(filtered, showCost, false);
+}
+
+std::size_t Inventory::countLowStock(int threshold) const {
+    return static_cast<std::size_t>(
+        std::count_if(products_.begin(), products_.end(),
+                      [threshold](const std::unique_ptr<Product>& p) {
+                          return p->getStock() < threshold;
+                      }));
+}
+
+std::vector<const Product*> Inventory::getLowStockProducts(int threshold) const {
+    std::vector<const Product*> low;
+    for (const auto& product : products_) {
+        if (product->getStock() < threshold) {
+            low.push_back(product.get());
+        }
+    }
+    return low;
+}
+
+double Inventory::getTotalStockCost() const {
+    return std::accumulate(products_.begin(), products_.end(), 0.0,
+                           [](double sum, const std::unique_ptr<Product>& p) {
+                               return sum + p->getStockCost();
+                           });
+}
+
+double Inventory::getTotalStockValue() const {
+    return std::accumulate(products_.begin(), products_.end(), 0.0,
+                           [](double sum, const std::unique_ptr<Product>& p) {
+                               return sum + p->getStockValue();
+                           });
+}
+
+double Inventory::getTotalSalesRevenue() const {
+    return std::accumulate(products_.begin(), products_.end(), 0.0,
+                           [](double sum, const std::unique_ptr<Product>& p) {
+                               return sum + p->getSalesRevenue();
+                           });
+}
+
+double Inventory::getTotalProfit() const {
+    return std::accumulate(products_.begin(), products_.end(), 0.0,
+                           [](double sum, const std::unique_ptr<Product>& p) {
+                               return sum + p->getProfit();
+                           });
 }
 
 int Inventory::nextId() const noexcept {
@@ -101,10 +192,30 @@ void Inventory::sort(SortMode mode) {
     std::sort(products_.begin(), products_.end(),
               [mode](const std::unique_ptr<Product>& a,
                      const std::unique_ptr<Product>& b) {
-                  if (mode == SortMode::ByPriceAsc) {
-                      if (a->getSellPrice() != b->getSellPrice()) {
-                          return a->getSellPrice() < b->getSellPrice();
-                      }
+                  switch (mode) {
+                      case SortMode::ByPriceAsc:
+                          if (a->getSellPrice() != b->getSellPrice()) {
+                              return a->getSellPrice() < b->getSellPrice();
+                          }
+                          break;
+                      case SortMode::ByPriceDesc:
+                          if (a->getSellPrice() != b->getSellPrice()) {
+                              return a->getSellPrice() > b->getSellPrice();
+                          }
+                          break;
+                      case SortMode::BySoldDesc:
+                          if (a->getSold() != b->getSold()) {
+                              return a->getSold() > b->getSold();
+                          }
+                          break;
+                      case SortMode::ByStockAsc:
+                          if (a->getStock() != b->getStock()) {
+                              return a->getStock() < b->getStock();
+                          }
+                          break;
+                      case SortMode::ById:
+                      default:
+                          break;
                   }
                   return a->getId() < b->getId();
               });
@@ -133,8 +244,11 @@ SortMode Inventory::chooseSortMode() const {
     std::cout << "请选择排序方式：\n";
     std::cout << "1.默认(按货号)\n";
     std::cout << "2.按售价升序\n";
-    int choice = ConsoleUI::inputInt("请选择对应数字1-2：", 1, 2);
-    return choice == 2 ? SortMode::ByPriceAsc : SortMode::ById;
+    std::cout << "3.按售价降序\n";
+    std::cout << "4.按销量降序\n";
+    std::cout << "5.按库存升序\n";
+    int choice = ConsoleUI::inputInt("请选择对应数字1-5：", 1, 5);
+    return static_cast<SortMode>(choice);
 }
 
 void Inventory::resetIds() {
@@ -277,24 +391,28 @@ void Inventory::interactiveQuery(bool showCost) const {
         return;
     }
     std::cout << "1.按货号查询\n";
-    std::cout << "2.按品名查询\n";
+    std::cout << "2.按品名/关键字查询\n";
+    std::cout << "3.按类别筛选\n";
     int choice = ConsoleUI::inputInt("请选择查询方式：");
     if (choice == 1) {
         int id = ConsoleUI::inputInt("请输入商品货号：");
-        const Product* item = findById(id);
+        const Product* item = findProduct(id);
         if (item == nullptr) {
             std::cout << "货号不存在！\n";
             return;
         }
         printTable({item}, showCost, false);
     } else if (choice == 2) {
-        std::string name = ConsoleUI::inputString("请输入商品品名：", false);
-        auto matches = findByName(name);
+        std::string keyword = ConsoleUI::inputString("请输入品名或关键字：", false);
+        auto matches = findProduct(keyword);
         if (matches.empty()) {
             std::cout << "未找到该商品！\n";
             return;
         }
         printTable(matches, showCost, false);
+    } else if (choice == 3) {
+        std::string category = ConsoleUI::inputString("请输入类别(食品/饮品/日用品)：", false);
+        listProducts(category, showCost);
     } else {
         std::cout << "选择无效！\n";
     }
@@ -397,26 +515,23 @@ void Inventory::showSalesReport() const {
     if (warnIfEmpty()) {
         return;
     }
-    double stockCost = 0.0;
-    double stockValue = 0.0;
-    double salesMoney = 0.0;
-    double profit = 0.0;
+    const double stockCost = getTotalStockCost();
+    const double stockValue = getTotalStockValue();
+    const double salesMoney = getTotalSalesRevenue();
+    const double profit = getTotalProfit();
+    const std::size_t lowStockCount = countLowStock(10);
 
     std::cout << "\n========== 销售统计 ==========\n";
     printTable(collectPointers(), true, true);
-
-    for (const auto& item : products_) {
-        stockCost += item->getStockCost();
-        stockValue += item->getStockValue();
-        salesMoney += item->getSalesRevenue();
-        profit += item->getProfit();
-    }
 
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "库存总成本：" << stockCost << " 元\n";
     std::cout << "库存总价值：" << stockValue << " 元\n";
     std::cout << "已实现销售额：" << salesMoney << " 元\n";
     std::cout << "已实现利润：" << profit << " 元\n";
+    if (lowStockCount > 0) {
+        std::cout << "低库存预警(<10件)：" << lowStockCount << " 种商品\n";
+    }
 }
 
 } // namespace supermarket

@@ -2,6 +2,7 @@
 
 #include "ConsoleUI.h"
 #include "Exceptions.h"
+#include "Templates.h"
 
 #include <iomanip>
 #include <iostream>
@@ -65,7 +66,7 @@ int SupermarketApp::selectRole() const {
     std::cout << "3.管理员登录\n";
     std::cout << "4.退出系统\n";
     ConsoleUI::printSeparator(37, '-');
-    return ConsoleUI::inputInt("请选择对应数字1-4：", 1, 4);
+    return inputNumber<int>("请选择对应数字1-4：", 1, 4);
 }
 
 int SupermarketApp::userMenu() const {
@@ -77,7 +78,7 @@ int SupermarketApp::userMenu() const {
     std::cout << "5.修改密码\n";
     std::cout << "6.返回上级\n";
     ConsoleUI::printSeparator(37, '-');
-    return ConsoleUI::inputInt("请选择对应数字1-6：", 1, 6);
+    return inputNumber<int>("请选择对应数字1-6：", 1, 6);
 }
 
 int SupermarketApp::adminMenu() const {
@@ -90,7 +91,7 @@ int SupermarketApp::adminMenu() const {
     std::cout << "6.销售统计\n";
     std::cout << "7.返回上级\n";
     ConsoleUI::printSeparator(37, '-');
-    return ConsoleUI::inputInt("请选择对应数字1-7：", 1, 7);
+    return inputNumber<int>("请选择对应数字1-7：", 1, 7);
 }
 
 void SupermarketApp::handleRegister() {
@@ -179,6 +180,10 @@ void SupermarketApp::runUserSession() {
 }
 
 void SupermarketApp::runAdminSession() {
+    std::size_t lowStock = inventory_.countLowStock(10);
+    if (lowStock > 0) {
+        std::cout << "[库存预警] 当前有 " << lowStock << " 种商品库存低于 10 件，请及时补货！\n";
+    }
     while (true) {
         try {
             int choice = adminMenu();
@@ -338,7 +343,7 @@ void SupermarketApp::checkout() {
                   << static_cast<int>(discountRate * 100 + 0.5) << "% 折扣\n";
     }
     std::cout << "应付金额：" << payable << " 元\n";
-    double pay = ConsoleUI::inputDouble("请输入实付金额：");
+    double pay = inputNumber<double>("请输入实付金额：");
     if (pay < payable) {
         std::cout << "金额不足，交易取消，购物车保留。\n";
         return;

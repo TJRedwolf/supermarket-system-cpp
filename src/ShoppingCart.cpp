@@ -2,9 +2,11 @@
 #include "ConsoleUI.h"
 #include "Exceptions.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <numeric>
 #include <sstream>
 #include <vector>
 
@@ -118,23 +120,56 @@ void ShoppingCart::addItem(int productId,
         throw InsufficientStockException(oss.str());
     }
 
+    *this += CartItem(productId, productName, unitPrice, quantity);
+}
+
+ShoppingCart& ShoppingCart::operator+=(const CartItem& item) {
+    if (item.getProductName().empty()) {
+        throw InvalidInputException("商品名称不能为空！");
+    }
+    if (item.getUnitPrice() < 0.0) {
+        throw InvalidInputException("商品单价不能为负数！");
+    }
+    if (item.getQuantity() <= 0) {
+        throw InvalidInputException("购买数量必须大于 0！");
+    }
+
+    auto it = std::find(items_.begin(), items_.end(), item);
+    if (it != items_.end()) {
+        it->setProductName(item.getProductName());
+        it->setUnitPrice(item.getUnitPrice());
+        it->addQuantity(item.getQuantity());
+    } else {
+        items_.push_back(item);
+    }
+    return *this;
+}
+
+ShoppingCart& ShoppingCart::operator-=(const CartItem& item) {
+    auto it = std::find(items_.begin(), items_.end(), item);
+    if (it == items_.end()) {
+        return *this;
+    }
+    if (item.getQuantity() <= 0 || item.getQuantity() >= it->getQuantity()) {
+        items_.erase(it);
+    } else {
+        it->setQuantity(it->getQuantity() - item.getQuantity());
+    }
+    return *this;
+}
+
+ShoppingCart& ShoppingCart::operator-=(int productId) {
     auto it = findByProductId(productId);
     if (it != items_.end()) {
-        it->setProductName(productName);
-        it->setUnitPrice(unitPrice);
-        it->addQuantity(quantity);
-    } else {
-        items_.emplace_back(productId, productName, unitPrice, quantity);
+        items_.erase(it);
     }
+    return *this;
 }
 
 bool ShoppingCart::removeItemByProductId(int productId) {
-    auto it = findByProductId(productId);
-    if (it == items_.end()) {
-        return false;
-    }
-    items_.erase(it);
-    return true;
+    const std::size_t before = items_.size();
+    *this -= productId;
+    return items_.size() < before;
 }
 
 void ShoppingCart::removeItemByIndex(std::size_t oneBasedIndex) {
@@ -182,19 +217,13 @@ int ShoppingCart::getItemQuantity(int productId) const {
 }
 
 int ShoppingCart::getTotalQuantity() const {
-    int total = 0;
-    for (const auto& item : items_) {
-        total += item.getQuantity();
-    }
-    return total;
+    return std::accumulate(items_.begin(), items_.end(), 0,
+        [](int acc, const CartItem& item) { return acc + item.getQuantity(); });
 }
 
 double ShoppingCart::getTotalAmount() const {
-    double total = 0.0;
-    for (const auto& item : items_) {
-        total += item.getSubtotal();
-    }
-    return total;
+    return std::accumulate(items_.begin(), items_.end(), 0.0,
+        [](double acc, const CartItem& item) { return acc + item.getSubtotal(); });
 }
 
 const CartItem& ShoppingCart::getItemAt(std::size_t oneBasedIndex) const {

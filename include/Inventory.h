@@ -15,7 +15,10 @@ namespace supermarket {
  */
 enum class SortMode {
     ById = 1,
-    ByPriceAsc = 2
+    ByPriceAsc = 2,
+    ByPriceDesc = 3,
+    BySoldDesc = 4,
+    ByStockAsc = 5
 };
 
 /**
@@ -40,6 +43,22 @@ public:
     Product* findById(int id);
     const Product* findById(int id) const;
     std::vector<const Product*> findByName(const std::string& name) const;
+
+    // Function overloads (Wave 3)
+    Product* findProduct(int id);
+    const Product* findProduct(int id) const;
+    std::vector<const Product*> findProduct(const std::string& keyword) const;
+
+    void listProducts(bool showCost = false) const;
+    void listProducts(const std::string& category, bool showCost = false) const;
+
+    // STL statistics & low-stock helpers (Wave 3)
+    std::size_t countLowStock(int threshold = 10) const;
+    std::vector<const Product*> getLowStockProducts(int threshold = 10) const;
+    double getTotalStockCost() const;
+    double getTotalStockValue() const;
+    double getTotalSalesRevenue() const;
+    double getTotalProfit() const;
 
     int nextId() const noexcept;
     void addProduct(std::unique_ptr<Product> product);

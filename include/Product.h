@@ -1,6 +1,7 @@
 #ifndef PRODUCT_H
 #define PRODUCT_H
 
+#include <iosfwd>
 #include <memory>
 #include <string>
 
@@ -55,6 +56,11 @@ public:
     double getStockValue() const noexcept;
     double getSalesRevenue() const noexcept;
     double getProfit() const noexcept;
+
+    // Operator overloads (Wave 3)
+    bool operator==(const Product& other) const noexcept;
+    bool operator<(const Product& other) const noexcept;
+    friend std::ostream& operator<<(std::ostream& os, const Product& product);
 
 protected:
     std::string serializeBase() const;

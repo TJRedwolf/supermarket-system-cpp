@@ -2,6 +2,7 @@
 #include "Exceptions.h"
 
 #include <iomanip>
+#include <ostream>
 #include <sstream>
 
 namespace supermarket {
@@ -108,6 +109,27 @@ double Product::getSalesRevenue() const noexcept {
 
 double Product::getProfit() const noexcept {
     return (sellPrice_ - costPrice_) * static_cast<double>(sold_);
+}
+
+bool Product::operator==(const Product& other) const noexcept {
+    return id_ == other.id_;
+}
+
+bool Product::operator<(const Product& other) const noexcept {
+    return id_ < other.id_;
+}
+
+std::ostream& operator<<(std::ostream& os, const Product& product) {
+    std::ios_base::fmtflags oldFlags = os.flags();
+    std::streamsize oldPrec = os.precision();
+    os << "[#" << product.id_ << "] " << product.name_
+       << " (" << product.getCategory() << ") 售价:"
+       << std::fixed << std::setprecision(2) << product.sellPrice_
+       << " 库存:" << product.stock_
+       << " 已售:" << product.sold_;
+    os.flags(oldFlags);
+    os.precision(oldPrec);
+    return os;
 }
 
 std::string Product::serializeBase() const {
