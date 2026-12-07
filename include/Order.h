@@ -9,7 +9,7 @@
 namespace supermarket {
 
 /**
- * @brief Snapshot of a single purchased item inside a completed order.
+ * @brief 已完成订单中的单条商品明细快照
  */
 struct OrderItem {
     int productId = 0;
@@ -21,7 +21,7 @@ struct OrderItem {
 };
 
 /**
- * @brief Revenue breakdown for a product category across all orders.
+ * @brief 商品类别营收与占比统计项
  */
 struct CategoryRevenueStat {
     std::string category;
@@ -30,7 +30,7 @@ struct CategoryRevenueStat {
 };
 
 /**
- * @brief Represents a completed checkout order with receipt formatting.
+ * @brief 订单类：封装订单号、时间戳、用户、明细及优惠前后金额，支持打印购物小票
  */
 class Order {
 public:
@@ -53,7 +53,7 @@ public:
     int getTotalQuantity() const;
 
     /**
-     * @brief Prints a formatted shopping receipt to std::cout.
+     * @brief 打印格式化购物小票到标准输出
      */
     void printReceipt() const;
 
@@ -68,27 +68,27 @@ private:
 };
 
 /**
- * @brief Manages order creation, persistence (orders.txt), queries, and revenue analytics.
+ * @brief 订单管理器：负责订单生成、orders.txt 持久化读写、历史查询与分类营收统计
  */
 class OrderManager {
 public:
     explicit OrderManager(std::string filePath = "orders.txt");
 
     /**
-     * @brief Loads all historical orders from orders.txt. Missing file is treated as empty.
+     * @brief 从 orders.txt 加载全部历史订单；文件不存在时视为空
      */
     void load();
 
     /**
-     * @brief Rewrites all orders to orders.txt.
-     * @throws FileIOException if the file cannot be opened or written.
+     * @brief 全量重写所有订单到 orders.txt
+     * @throws FileIOException 文件无法打开或写入失败时抛出
      */
     void save() const;
 
     /**
-     * @brief Creates a new order, appends it to memory and orders.txt, and returns it.
-     * @throws InvalidInputException if username/items are empty or totals are negative.
-     * @throws FileIOException if persistence fails.
+     * @brief 创建新订单，追加到内存与 orders.txt 并返回该订单
+     * @throws InvalidInputException 用户名或明细为空、金额为负时抛出
+     * @throws FileIOException 追加写入失败时抛出
      */
     Order createOrder(const std::string& username,
                       std::vector<OrderItem> items,
@@ -96,7 +96,7 @@ public:
                       double finalTotal);
 
     /**
-     * @brief Appends an already-constructed order and persists it.
+     * @brief 追加一条已构造的订单并持久化
      */
     void appendOrder(const Order& order);
 
@@ -109,18 +109,17 @@ public:
     double getTotalSaved() const;
 
     /**
-     * @brief Computes revenue and percentage share per product category.
-     * Always includes 食品, 饮品, 日用品 (and 其他 if present).
+     * @brief 计算各商品类别营收及占比（默认包含 食品、饮品、日用品）
      */
     std::vector<CategoryRevenueStat> getCategoryRevenueStats() const;
 
     /**
-     * @brief Displays all historical orders for a specific user.
+     * @brief 打印指定用户的历史订单表格
      */
     void printUserOrderHistory(const std::string& username) const;
 
     /**
-     * @brief Displays store-wide order revenue and category breakdown report.
+     * @brief 打印全店订单总流水与各品类营收占比报表
      */
     void printRevenueReport() const;
 

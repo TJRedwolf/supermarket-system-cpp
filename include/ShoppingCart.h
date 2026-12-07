@@ -10,7 +10,7 @@
 namespace supermarket {
 
 /**
- * @brief Manages a user's shopping cart backed by std::list<CartItem> and cart.txt.
+ * @brief 购物车管理类：基于 std::list<CartItem> 维护当前用户购物车，支持 += / -= 与 cart.txt 持久化
  */
 class ShoppingCart {
 public:
@@ -21,21 +21,21 @@ public:
     const std::string& getFilePath() const { return filePath_; }
 
     /**
-     * @brief Loads cart items for the given user from cart.txt, merging duplicate IDs.
+     * @brief 从 cart.txt 加载指定用户的购物车数据，自动合并相同货号商品
      */
     void load(const std::string& username);
 
     /**
-     * @brief Saves the current user's cart items to cart.txt while preserving other users' records.
-     * @throws FileIOException if cart.txt cannot be opened for writing.
+     * @brief 保存当前用户购物车到 cart.txt，同时完整保留其他用户的购物车记录
+     * @throws FileIOException 无法打开或写入 cart.txt 时抛出
      */
     void save() const;
 
     /**
-     * @brief Adds a product to the cart or increases quantity if already present.
-     * @param availableStock If >= 0, enforces total cart quantity <= availableStock.
-     * @throws InvalidInputException if quantity <= 0 or unitPrice < 0 or productName is empty.
-     * @throws InsufficientStockException if availableStock >= 0 and total quantity exceeds it.
+     * @brief 向购物车添加商品，若已存在则累加数量
+     * @param availableStock >= 0 时校验购物车累计数量不超过可用库存
+     * @throws InvalidInputException 数量 <= 0、单价 < 0 或品名为空时抛出
+     * @throws InsufficientStockException 超出可用库存时抛出
      */
     void addItem(int productId,
                  const std::string& productName,
@@ -44,48 +44,48 @@ public:
                  int availableStock = -1);
 
     /**
-     * @brief Removes an item by product ID. Returns true if found and removed.
+     * @brief 按商品货号移除条目，成功移除返回 true
      */
     bool removeItemByProductId(int productId);
 
     /**
-     * @brief Removes an item by 1-based display index.
-     * @throws InvalidInputException if index is out of range.
+     * @brief 按 1-based 显示序号移除条目
+     * @throws InvalidInputException 序号越界时抛出
      */
     void removeItemByIndex(std::size_t oneBasedIndex);
 
     /**
-     * @brief Updates quantity of an item identified by 1-based display index.
-     * @throws InvalidInputException if index is out of range or newQuantity <= 0.
-     * @throws InsufficientStockException if availableStock >= 0 and newQuantity > availableStock.
+     * @brief 按 1-based 显示序号修改商品数量
+     * @throws InvalidInputException 序号越界或新数量 <= 0 时抛出
+     * @throws InsufficientStockException 超出可用库存时抛出
      */
     void updateQuantityByIndex(std::size_t oneBasedIndex,
                                int newQuantity,
                                int availableStock = -1);
 
     /**
-     * @brief Updates quantity of an item identified by product ID.
-     * @return true if item was found, false otherwise.
-     * @throws InvalidInputException if newQuantity <= 0.
-     * @throws InsufficientStockException if availableStock >= 0 and newQuantity > availableStock.
+     * @brief 按商品货号修改数量
+     * @return 找到并更新返回 true，否则返回 false
+     * @throws InvalidInputException 新数量 <= 0 时抛出
+     * @throws InsufficientStockException 超出可用库存时抛出
      */
     bool updateQuantityByProductId(int productId,
                                    int newQuantity,
                                    int availableStock = -1);
 
     /**
-     * @brief Adds or merges a CartItem into the cart.
-     * @throws InvalidInputException if quantity <= 0, unitPrice < 0, or productName is empty.
+     * @brief 加入或合并一条购物车条目
+     * @throws InvalidInputException 数量 <= 0、单价 < 0 或品名为空时抛出
      */
     ShoppingCart& operator+=(const CartItem& item);
 
     /**
-     * @brief Deducts item.getQuantity() from matching productId (removes if <= 0 remaining).
+     * @brief 按 item.getQuantity() 扣减对应货号数量（扣减后 <= 0 则移除该条目）
      */
     ShoppingCart& operator-=(const CartItem& item);
 
     /**
-     * @brief Removes all quantities of the item with the given productId.
+     * @brief 移除指定货号的全部数量
      */
     ShoppingCart& operator-=(int productId);
 
@@ -101,7 +101,7 @@ public:
     const CartItem& getItemAt(std::size_t oneBasedIndex) const;
 
     /**
-     * @brief Displays the cart contents as a formatted UTF-8 aligned table.
+     * @brief 使用 Unicode 盒线表格展示当前购物车明细
      */
     void display(const std::string& title = "购物车") const;
 

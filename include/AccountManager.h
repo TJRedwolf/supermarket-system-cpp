@@ -11,58 +11,57 @@
 namespace supermarket {
 
 /**
- * @brief Manages user registration, polymorphic authentication, and persistence in users.txt.
+ * @brief 账户管理类：负责用户注册、多态登录认证、密码修改、VIP 自动升级及 users.txt 持久化
  */
 class AccountManager {
 public:
     explicit AccountManager(std::string filePath = "users.txt");
 
     /**
-     * @brief Loads user accounts from users.txt. Missing file is treated as empty.
+     * @brief 从 users.txt 加载全部用户数据；文件不存在时视为空列表
      */
     void loadUsers();
 
     /**
-     * @brief Persists all user accounts to users.txt.
-     * @throws FileIOException if the file cannot be opened or written.
+     * @brief 将所有用户数据写回 users.txt
+     * @throws FileIOException 文件无法打开或写入失败时抛出
      */
     void saveUsers() const;
 
     /**
-     * @brief Registers a new user (Customer by default, or Admin) and persists to users.txt.
-     * @return true on success, false if username already exists.
-     * @throws InvalidInputException if username/password is empty or contains whitespace.
-     * @throws FileIOException if persistence fails.
+     * @brief 注册新用户（默认为普通顾客）并持久化到 users.txt
+     * @return 注册成功返回 true，用户名已存在返回 false
+     * @throws InvalidInputException 用户名或密码为空/包含空白字符时抛出
+     * @throws FileIOException 写入文件失败时抛出
      */
     bool registerUser(const std::string& username,
                       const std::string& password,
                       bool isAdmin = false);
 
     /**
-     * @brief Authenticates a user and returns a polymorphic User instance on success.
-     * @return std::unique_ptr<User> on success, or nullptr if authentication fails.
+     * @brief 校验用户名与密码，成功时设置当前会话并返回多态 User 对象
+     * @return 认证成功返回 std::unique_ptr<User>，失败返回 nullptr
      */
     std::unique_ptr<User> login(const std::string& username, const std::string& password);
 
     /**
-     * @brief Clears the active user session.
+     * @brief 退出登录并清空当前会话用户名
      */
     void logout();
 
     /**
-     * @brief Changes the password of the currently logged-in user.
-     * @return true on success, false if oldPassword is incorrect.
-     * @throws InvalidInputException if not logged in, passwords mismatch, or newPassword invalid.
-     * @throws FileIOException if persistence fails.
+     * @brief 修改当前已登录用户的密码并持久化
+     * @return 修改成功返回 true，旧密码不匹配返回 false
+     * @throws InvalidInputException 未登录、两次密码不一致或新密码不合法时抛出
+     * @throws FileIOException 写入文件失败时抛出
      */
     bool changePassword(const std::string& oldPassword,
                         const std::string& newPassword,
                         const std::string& confirmPassword);
 
     /**
-     * @brief Records purchase amount for a customer, upgrades Customer -> VipCustomer when
-     *        cumulative spending reaches VipCustomer::kVipUpgradeThreshold, and persists.
-     * @return Updated cloned User pointer, or nullptr if user not found.
+     * @brief 记录顾客本次消费金额；累计满阈值自动将 Customer 升级为 VipCustomer 并落盘
+     * @return 更新后的多态 User 副本，未找到用户时返回 nullptr
      */
     std::unique_ptr<User> recordPurchase(const std::string& username, double amount);
 

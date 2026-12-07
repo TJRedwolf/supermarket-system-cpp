@@ -7,6 +7,7 @@ namespace supermarket {
 
 namespace {
 
+// 兼容旧版 6 列 inventory.txt：无类型标识时按商品名推断合理子类
 std::unique_ptr<Product> createLegacyProduct(int id,
                                              const std::string& name,
                                              double costPrice,
@@ -174,7 +175,7 @@ std::unique_ptr<Product> createProductFromLine(const std::string& line) {
 
     std::string typeCode;
     if (!(iss >> typeCode)) {
-        // Backward compatibility with legacy 6-column inventory.txt
+        // 向后兼容旧版 6 列格式（无类型标识）
         return createLegacyProduct(id, name, costPrice, sellPrice, stock, sold);
     }
 

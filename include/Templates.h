@@ -17,10 +17,10 @@
 namespace supermarket {
 
 /**
- * @brief Safely reads a numeric value of type T from stdin with range validation.
+ * @brief 泛型安全数值输入函数模板：从标准输入读取 T 类型数值并校验闭区间 [minVal, maxVal]。
  *
- * Supports integral (except bool) and floating-point types.
- * Delegates to ConsoleUI so invalid inputs retry cleanly and EOF throws InvalidInputException.
+ * 约束条件：T 必须为算术类型且不能为 bool（编译期 static_assert 校验）。
+ * 依托 ConsoleUI 实现输入错误提示重试，遇到 EOF 或无效区间抛出 InvalidInputException。
  */
 template <typename T>
 T inputNumber(const std::string& prompt, T minVal, T maxVal) {
@@ -59,7 +59,7 @@ T inputNumber(const std::string& prompt, T minVal, T maxVal) {
                         }
                     }
                 } catch (const std::exception&) {
-                    // Fall through to retry message.
+                    // 解析失败或越界则继续循环提示重试
                 }
                 std::cout << "输入无效或超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。\n";
             }
@@ -73,7 +73,7 @@ T inputNumber(const std::string& prompt, T minVal, T maxVal) {
 }
 
 /**
- * @brief Safely reads a numeric value of type T without explicit range bounds.
+ * @brief 泛型安全数值输入函数模板重载（无显式上下界约束）。
  */
 template <typename T>
 T inputNumber(const std::string& prompt) {
@@ -92,7 +92,7 @@ T inputNumber(const std::string& prompt) {
 }
 
 /**
- * @brief Generic predicate-based filter over std::vector<T>.
+ * @brief 泛型条件过滤函数模板：返回满足谓词 pred(item) 的元素副本集合。
  */
 template <typename T, typename Pred>
 std::vector<T> filterItems(const std::vector<T>& items, Pred pred) {
@@ -103,9 +103,9 @@ std::vector<T> filterItems(const std::vector<T>& items, Pred pred) {
 }
 
 /**
- * @brief Reusable generic pagination view for lists of items (products, cart, orders).
+ * @brief 通用分页视图类模板，可供商品列表、购物车、历史订单等模块复用。
  *
- * Page numbers are 1-based when non-empty (0 when empty).
+ * 非空时页码从 1 开始计数（空集合时 currentPage/totalPages 均为 0）。
  */
 template <typename T>
 class PagedView {
@@ -200,7 +200,7 @@ public:
     }
 
     /**
-     * @brief Renders the current page using itemRenderer(const T& item, std::size_t oneBasedIndex).
+     * @brief 使用回调 itemRenderer(const T& item, std::size_t oneBasedIndex) 渲染当前页。
      */
     template <typename ItemRenderer>
     void render(ItemRenderer&& itemRenderer) const {
@@ -217,7 +217,7 @@ public:
     }
 
     /**
-     * @brief Interactive pagination loop supporting next (n), prev (p), jump (g), and quit (q).
+     * @brief 交互式分页循环，支持下一页(n)、上一页(p)、跳转页码(g)与退出(q)。
      */
     template <typename ItemRenderer>
     void runInteractive(ItemRenderer&& itemRenderer, const std::string& title = "") {

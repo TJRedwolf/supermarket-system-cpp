@@ -55,6 +55,7 @@ void ShoppingCart::save() const {
         return;
     }
 
+    // 先读取其他用户的购物车记录，再重写文件以保留多用户数据
     struct RawCartRecord {
         std::string user;
         int id;

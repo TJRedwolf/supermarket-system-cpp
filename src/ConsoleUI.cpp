@@ -117,7 +117,7 @@ int ConsoleUI::displayWidth(const std::string& text) {
 
     while (i < len) {
         unsigned char c = static_cast<unsigned char>(text[i]);
-        // Skip ANSI CSI escape sequences (\033[...m) so colored cells align accurately.
+        // 跳过 ANSI CSI 转义序列（\033[...m），确保带颜色单元格的显示宽度计算准确
         if (c == 0x1B && i + 1 < len && text[i + 1] == '[') {
             i += 2;
             while (i < len) {
@@ -130,18 +130,17 @@ int ConsoleUI::displayWidth(const std::string& text) {
             continue;
         }
         if (c < 0x80) {
-            // ASCII: printable characters take 1 column; control chars take 0.
+            // ASCII 字符：可打印字符占 1 列，控制字符占 0 列
             if (c >= 0x20 && c != 0x7F) {
                 width += 1;
             }
             i += 1;
         } else if ((c & 0xE0) == 0xC0 && i + 1 < len) {
-            // 2-byte UTF-8 sequence (Latin, Greek, Cyrillic, etc.)
+            // 2 字节 UTF-8 序列（拉丁、希腊、西里尔字母等），按 1 列计
             width += 1;
             i += 2;
         } else if ((c & 0xF0) == 0xE0 && i + 2 < len) {
-            // 3-byte UTF-8 sequence (CJK Unified Ideographs, box-drawing, fullwidth)
-            // Box-drawing characters U+2500..U+257F (E2 94 80 .. E2 95 BF) are 1 column wide.
+            // 3 字节 UTF-8 序列：制表符 U+2500..U+257F (E2 94/95 xx) 占 1 列，其余汉字/全角字符占 2 列
             if (c == 0xE2 &&
                 (static_cast<unsigned char>(text[i + 1]) == 0x94 ||
                  static_cast<unsigned char>(text[i + 1]) == 0x95)) {
@@ -151,11 +150,11 @@ int ConsoleUI::displayWidth(const std::string& text) {
             }
             i += 3;
         } else if ((c & 0xF8) == 0xF0 && i + 3 < len) {
-            // 4-byte UTF-8 sequence (Supplementary planes, emojis)
+            // 4 字节 UTF-8 序列（辅助平面字符、Emoji 等），按 2 列计
             width += 2;
             i += 4;
         } else {
-            // Malformed or truncated UTF-8 byte: advance safely by 1.
+            // 非法或截断的 UTF-8 字节：安全前移 1 字节避免越界
             width += 1;
             i += 1;
         }
@@ -237,6 +236,7 @@ void ConsoleUI::printTable(const std::vector<TableColumn>& columns,
         return;
     }
 
+    // 计算每列最终宽度：取列定义最小宽度、表头宽度与所有单元格宽度的最大值
     const std::size_t colCount = columns.size();
     std::vector<int> widths(colCount, 0);
     for (std::size_t c = 0; c < colCount; ++c) {
@@ -266,7 +266,7 @@ void ConsoleUI::printTable(const std::vector<TableColumn>& columns,
 
     std::cout << colorize(topBorder, ConsoleColor::Dim, useColor) << '\n';
 
-    // Header row
+    // 渲染表头行
     std::cout << colorize("│", ConsoleColor::Dim, useColor);
     for (std::size_t c = 0; c < colCount; ++c) {
         std::string cell = alignText(columns[c].header, widths[c], columns[c].align);
@@ -277,7 +277,7 @@ void ConsoleUI::printTable(const std::vector<TableColumn>& columns,
 
     std::cout << colorize(midBorder, ConsoleColor::Dim, useColor) << '\n';
 
-    // Data rows
+    // 渲染数据行
     for (const auto& row : rows) {
         std::cout << colorize("│", ConsoleColor::Dim, useColor);
         for (std::size_t c = 0; c < colCount; ++c) {

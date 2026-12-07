@@ -4,6 +4,7 @@
 #include <exception>
 #include <iostream>
 
+// 程序入口：构造 SupermarketApp 并执行顶层异常兜底，确保异常安全退出
 int main() {
     try {
         supermarket::SupermarketApp app;

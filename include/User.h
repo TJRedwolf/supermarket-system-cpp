@@ -7,7 +7,7 @@
 namespace supermarket {
 
 /**
- * @brief Abstract base class representing a system user (Layer 1).
+ * @brief 用户抽象基类（第 1 层继承）：定义账号、角色、折扣与序列化统一接口
  */
 class User {
 public:
@@ -31,8 +31,8 @@ public:
     virtual int getPoints() const { return 0; }
 
     /**
-     * @brief Deserializes a line from users.txt into a polymorphic User instance.
-     * Supports both legacy 2-column ("user pass") and extended 6-column formats.
+     * @brief 从 users.txt 的单行文本反序列化生成多态用户对象
+     * 兼容旧版 2 列格式（"用户名 密码"）与新版 6 列扩展格式
      */
     static std::unique_ptr<User> deserialize(const std::string& line);
 
@@ -42,7 +42,7 @@ protected:
 };
 
 /**
- * @brief Regular customer account (Layer 2).
+ * @brief 普通顾客类（第 2 层继承）：记录累计消费金额，无额外折扣
  */
 class Customer : public User {
 public:
@@ -63,7 +63,7 @@ protected:
 };
 
 /**
- * @brief Administrator account (Layer 2).
+ * @brief 管理员类（第 2 层继承）：具备全系统商品与营收管理权限
  */
 class Admin : public User {
 public:
@@ -79,7 +79,7 @@ public:
 };
 
 /**
- * @brief VIP customer account with tiered discounts and loyalty points (Layer 3).
+ * @brief VIP 会员顾客类（第 3 层继承）：按等级享受 95/90/85 折优惠并累计积分
  */
 class VipCustomer : public Customer {
 public:

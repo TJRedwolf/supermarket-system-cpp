@@ -15,7 +15,9 @@ namespace supermarket {
 
 namespace {
 
-constexpr int kLowStockThreshold = 15;
+constexpr int kLowStockThreshold = 15; // 管理员低库存预警阈值
+
+// 金额格式化为两位小数字符串，供表格与提示复用
 
 std::string formatDecimal(double value) {
     std::ostringstream oss;
@@ -32,6 +34,7 @@ SupermarketApp::SupermarketApp()
     , orderManager_("orders.txt") {}
 
 void SupermarketApp::run() {
+    // 依次加载库存、账户与历史订单；单个数据文件异常时跳过损坏记录并提示恢复
     try {
         inventory_.load();
     } catch (const SupermarketException& e) {
@@ -243,6 +246,7 @@ void SupermarketApp::runUserSession() {
 }
 
 void SupermarketApp::showLowStockAlert() const {
+    // 管理员登录首页自动检索低于阈值的商品，并以 Unicode 表格高亮展示
     std::vector<const Product*> lowStockItems = inventory_.getLowStockProducts(kLowStockThreshold);
     if (lowStockItems.empty()) {
         ConsoleUI::printSuccess("当前所有商品库存充足（均 >= " +
@@ -436,6 +440,7 @@ void SupermarketApp::checkout() {
         return;
     }
 
+    // 预检阶段：在扣减任何库存前先校验商品存在性、库存充足性与多态优惠小计
     double rawTotal = 0.0;
     std::vector<OrderItem> orderItems;
     orderItems.reserve(cart_.size());
@@ -486,6 +491,7 @@ void SupermarketApp::checkout() {
         return;
     }
 
+    // 扣减库存并更新会员累计消费（达标自动升级为 VIP）
     for (const auto& item : cart_.getItems()) {
         inventory_.purchaseProduct(item.getProductId(), item.getQuantity());
     }
@@ -500,6 +506,7 @@ void SupermarketApp::checkout() {
         }
     }
 
+    // 生成正式订单、写入 orders.txt 并打印格式化购物小票
     Order order = orderManager_.createOrder(buyerName, std::move(orderItems), originalTotal, payable);
     order.printReceipt();
 
@@ -523,6 +530,7 @@ void SupermarketApp::viewOrderHistory() const {
         return;
     }
 
+    // 使用泛型分页视图 PagedView<Order> 展示历史订单（每页 3 笔）
     PagedView<Order> pager(std::move(orders), 3);
     pager.runInteractive(
         [](const Order& order, std::size_t index) {

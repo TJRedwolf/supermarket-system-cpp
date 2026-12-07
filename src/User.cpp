@@ -7,7 +7,7 @@
 
 namespace supermarket {
 
-// --- User ---
+// --- User 抽象基类与多态反序列化 ---
 
 User::User(std::string username, std::string password)
     : username_(std::move(username)), password_(std::move(password)) {}
@@ -22,7 +22,7 @@ std::unique_ptr<User> User::deserialize(const std::string& line) {
 
     std::string roleCode;
     if (!(iss >> roleCode)) {
-        // Legacy 2-column format: default to regular Customer
+        // 兼容旧版 2 列格式：默认构造普通顾客
         return std::make_unique<Customer>(username, password, 0.0);
     }
 
@@ -50,7 +50,7 @@ std::unique_ptr<User> User::deserialize(const std::string& line) {
     return std::make_unique<Customer>(username, password, totalSpent);
 }
 
-// --- Customer ---
+// --- Customer 普通顾客 ---
 
 Customer::Customer(std::string username, std::string password, double totalSpent)
     : User(std::move(username), std::move(password)),
@@ -84,7 +84,7 @@ std::unique_ptr<User> Customer::clone() const {
     return std::make_unique<Customer>(*this);
 }
 
-// --- Admin ---
+// --- Admin 管理员 ---
 
 Admin::Admin(std::string username, std::string password)
     : User(std::move(username), std::move(password)) {}
@@ -102,7 +102,7 @@ std::unique_ptr<User> Admin::clone() const {
     return std::make_unique<Admin>(*this);
 }
 
-// --- VipCustomer ---
+// --- VipCustomer 会员顾客（第 3 层） ---
 
 VipCustomer::VipCustomer(std::string username,
                          std::string password,

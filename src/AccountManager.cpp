@@ -123,6 +123,7 @@ std::unique_ptr<User> AccountManager::recordPurchase(const std::string& username
         return nullptr;
     }
 
+    // 若已是 VIP 会员，累加消费与积分并检查是否满足更高 VIP 等级
     User* basePtr = users_[idx].get();
     if (auto* vip = dynamic_cast<VipCustomer*>(basePtr)) {
         const int oldLevel = vip->getVipLevel();
@@ -137,6 +138,7 @@ std::unique_ptr<User> AccountManager::recordPurchase(const std::string& username
     }
 
     if (auto* cust = dynamic_cast<Customer*>(basePtr)) {
+        // 普通顾客累计消费达到阈值时自动升级为 VipCustomer 并替换原对象
         cust->addSpent(amount);
         if (cust->getTotalSpent() >= VipCustomer::kVipUpgradeThreshold) {
             const double totalSpent = cust->getTotalSpent();

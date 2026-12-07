@@ -7,7 +7,7 @@
 namespace supermarket {
 
 /**
- * @brief Base exception class for all supermarket system errors.
+ * @brief 超市管理系统自定义异常基类，继承自 std::runtime_error。
  */
 class SupermarketException : public std::runtime_error {
 public:
@@ -18,7 +18,7 @@ public:
 };
 
 /**
- * @brief Thrown when reading from or writing to a data file fails.
+ * @brief 文件读写异常：打开、读取或保存数据文件失败时抛出。
  */
 class FileIOException : public SupermarketException {
 public:
@@ -29,7 +29,7 @@ public:
 };
 
 /**
- * @brief Thrown when user input or parsed data is invalid or out of range.
+ * @brief 非法输入异常：用户输入格式错误、越界、参数无效或输入流结束时抛出。
  */
 class InvalidInputException : public SupermarketException {
 public:
@@ -40,7 +40,7 @@ public:
 };
 
 /**
- * @brief Thrown when requested purchase quantity exceeds available stock.
+ * @brief 库存不足异常：购买或扣减数量超过当前商品库存时抛出。
  */
 class InsufficientStockException : public SupermarketException {
 public:

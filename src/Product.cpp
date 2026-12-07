@@ -120,6 +120,7 @@ bool Product::operator<(const Product& other) const noexcept {
 }
 
 std::ostream& operator<<(std::ostream& os, const Product& product) {
+    // 保存并恢复流格式标志，避免 fixed/setprecision 污染后续输出
     std::ios_base::fmtflags oldFlags = os.flags();
     std::streamsize oldPrec = os.precision();
     os << "[#" << product.id_ << "] " << product.name_

@@ -19,7 +19,7 @@ void Inventory::load() {
     products_.clear();
     std::ifstream fin(filePath_);
     if (!fin.is_open()) {
-        // File may not exist on first run; start with empty inventory.
+        // 首次运行时文件可能不存在，保持空库存即可
         return;
     }
 
@@ -47,6 +47,7 @@ void Inventory::save() const {
 }
 
 Product* Inventory::findById(int id) {
+    // 使用 std::find_if 按货号线性查找多态商品指针
     auto it = std::find_if(products_.begin(), products_.end(),
                            [id](const std::unique_ptr<Product>& p) {
                                return p->getId() == id;
@@ -119,6 +120,7 @@ void Inventory::listProducts(const std::string& category, bool showCost) const {
 }
 
 std::size_t Inventory::countLowStock(int threshold) const {
+    // 使用 std::count_if 统计低于预警阈值的商品种类数
     return static_cast<std::size_t>(
         std::count_if(products_.begin(), products_.end(),
                       [threshold](const std::unique_ptr<Product>& p) {
@@ -137,6 +139,7 @@ std::vector<const Product*> Inventory::getLowStockProducts(int threshold) const 
 }
 
 double Inventory::getTotalStockCost() const {
+    // 使用 std::accumulate 累加各商品库存成本
     return std::accumulate(products_.begin(), products_.end(), 0.0,
                            [](double sum, const std::unique_ptr<Product>& p) {
                                return sum + p->getStockCost();
@@ -189,6 +192,7 @@ bool Inventory::removeProductById(int id) {
 }
 
 void Inventory::sort(SortMode mode) {
+    // 使用 std::sort + lambda 支持 5 种排序维度，主关键字相同时按货号稳定兜底
     std::sort(products_.begin(), products_.end(),
               [mode](const std::unique_ptr<Product>& a,
                      const std::unique_ptr<Product>& b) {

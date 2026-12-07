@@ -9,7 +9,7 @@
 namespace supermarket {
 
 /**
- * @brief Level-2 abstract base for consumable products with a shelf life.
+ * @brief 第 2 层抽象基类：易耗品/快消品，增加保质期天数属性。
  */
 class ConsumableProduct : public Product {
 public:
@@ -32,7 +32,7 @@ private:
 };
 
 /**
- * @brief Level-2 concrete class for daily-use non-consumable products.
+ * @brief 第 2 层具体类：日用品，增加规格/材质属性，按原价计费。
  */
 class DailyProduct : public Product {
 public:
@@ -62,7 +62,7 @@ private:
 };
 
 /**
- * @brief Level-3 concrete class for food items (auto 20% off when near expiry).
+ * @brief 第 3 层具体类：食品类（继承自 ConsumableProduct），临期商品自动享 8 折优惠。
  */
 class FoodProduct : public ConsumableProduct {
 public:
@@ -93,7 +93,7 @@ private:
 };
 
 /**
- * @brief Level-3 concrete class for beverages (10% off when buying >= 5 units).
+ * @brief 第 3 层具体类：饮品类（继承自 ConsumableProduct），单次购买满 5 件享 9 折优惠。
  */
 class BeverageProduct : public ConsumableProduct {
 public:
@@ -124,7 +124,9 @@ private:
 };
 
 /**
- * @brief Factory function to deserialize a product line (supports legacy 6-column format).
+ * @brief 工厂反序列化函数：根据数据行构建对应商品子类实例。
+ *
+ * 向后兼容旧版 6 列格式的 inventory.txt（无类型标识时按商品名推断合理子类）。
  */
 std::unique_ptr<Product> createProductFromLine(const std::string& line);
 

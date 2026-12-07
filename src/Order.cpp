@@ -12,7 +12,7 @@
 
 namespace supermarket {
 
-// --- Order ---
+// --- Order 订单实体与小票打印 ---
 
 Order::Order(std::string orderId,
              std::string timestamp,
@@ -75,7 +75,7 @@ void Order::printReceipt() const {
     std::cout << ConsoleUI::titleText("==================================================") << '\n';
 }
 
-// --- OrderManager ---
+// --- OrderManager 订单持久化与统计 ---
 
 OrderManager::OrderManager(std::string filePath)
     : filePath_(std::move(filePath)) {
@@ -213,7 +213,7 @@ std::vector<CategoryRevenueStat> OrderManager::getCategoryRevenueStats() const {
 
     double totalLineRevenue = 0.0;
     for (const auto& order : orders_) {
-        // Proportionally attribute any order-level VIP discount across items
+        // 按原价占比将订单级 VIP 折扣分摊到各商品品类营收中
         const double orig = order.getOriginalTotal();
         const double ratio = (orig > 0.0) ? (order.getFinalTotal() / orig) : 1.0;
         for (const auto& item : order.getItems()) {

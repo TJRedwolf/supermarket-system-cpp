@@ -7,7 +7,7 @@
 namespace supermarket {
 
 /**
- * @brief ANSI terminal color styles supported by ConsoleUI.
+ * @brief ConsoleUI 支持的 ANSI 终端颜色与样式枚举。
  */
 enum class ConsoleColor {
     Default,
@@ -23,7 +23,7 @@ enum class ConsoleColor {
 };
 
 /**
- * @brief Cell alignment for Unicode box-drawing tables.
+ * @brief Unicode 盒线表格单元格对齐方式。
  */
 enum class Align {
     Left,
@@ -32,7 +32,7 @@ enum class Align {
 };
 
 /**
- * @brief Column definition for ConsoleUI::printTable.
+ * @brief ConsoleUI::printTable 的列定义（表头、最小宽度、对齐方式）。
  */
 struct TableColumn {
     std::string header;
@@ -41,15 +41,15 @@ struct TableColumn {
 };
 
 /**
- * @brief Encapsulates terminal display, ANSI colors, Unicode box tables, and safe input utilities.
+ * @brief 终端界面工具类：封装清屏/暂停、ANSI 彩色输出、Unicode 盒线表格与安全输入。
  *
- * All methods are stateless static utilities (zero global or static mutable state).
+ * 全部方法均为无状态静态工具函数（零全局或静态可变状态）。
  */
 class ConsoleUI {
 public:
     ConsoleUI() = delete;
 
-    // --- Terminal & timing utilities ---
+    // --- 终端控制与延时工具 ---
     static void clear();
     static void pause(const std::string& prompt = "按回车键继续...");
     static void sleepMs(unsigned int ms);
@@ -57,7 +57,7 @@ public:
                         int dots = 6,
                         unsigned int intervalMs = 75);
 
-    // --- ANSI color helpers (respects NO_COLOR env var; zero mutable globals) ---
+    // --- ANSI 彩色输出辅助（遵循 NO_COLOR / TERM=dumb，无全局可变状态） ---
     static bool isColorEnabled();
     static std::string colorize(const std::string& text,
                                 ConsoleColor color,
@@ -72,7 +72,7 @@ public:
     static void printWarning(const std::string& message);
     static void printError(const std::string& message);
 
-    // --- UTF-8 display width & alignment helpers (ignores ANSI CSI sequences) ---
+    // --- UTF-8 显示宽度计算与对齐辅助（自动跳过 ANSI CSI 转义序列） ---
     static int displayWidth(const std::string& text);
     static std::string padRight(const std::string& text, int width, char fill = ' ');
     static std::string padLeft(const std::string& text, int width, char fill = ' ');
@@ -82,7 +82,7 @@ public:
     static void printSeparator(int width = 40, char ch = '-');
     static void printHeader(const std::string& title, int width = 40);
 
-    // --- Unicode box-drawing table & status banner ---
+    // --- Unicode 盒线表格与顶部状态栏横幅 ---
     static void printTable(const std::vector<TableColumn>& columns,
                            const std::vector<std::vector<std::string>>& rows,
                            bool useColor = isColorEnabled());
@@ -92,13 +92,12 @@ public:
                                const std::string& extraInfo = "",
                                int minWidth = 64);
 
-    // --- String trimming & strict parsing (throws InvalidInputException) ---
+    // --- 字符串空白裁剪与严格数值解析（失败抛出 InvalidInputException） ---
     static std::string trim(const std::string& text);
     static int parseInt(const std::string& raw);
     static double parseDouble(const std::string& raw);
 
-    // --- Safe std::cin input helpers ---
-    // Note: If stdin reaches EOF before a value is read, throws InvalidInputException.
+    // --- 安全 std::cin 输入辅助（非法输入自动提示重试，遇到 EOF 抛出 InvalidInputException） ---
     static std::string inputString(const std::string& prompt, bool allowEmpty = false);
     static int inputInt(const std::string& prompt);
     static int inputInt(const std::string& prompt, int minVal, int maxVal);

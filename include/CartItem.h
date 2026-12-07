@@ -9,7 +9,7 @@
 namespace supermarket {
 
 /**
- * @brief Represents a single line item in a user's shopping cart.
+ * @brief 购物车条目类：封装单个商品编号、名称、单价、数量及运算符重载（== / <<）
  */
 class CartItem {
 public:
