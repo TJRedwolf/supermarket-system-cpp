@@ -3,6 +3,7 @@
 #include "Exceptions.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -206,6 +207,25 @@ bool ShoppingCart::updateQuantityByProductId(int productId,
     }
     it->setQuantity(newQuantity);
     return true;
+}
+
+bool ShoppingCart::syncItemInfo(int productId,
+                                const std::string& productName,
+                                double unitPrice) {
+    auto it = findByProductId(productId);
+    if (it == items_.end()) {
+        return false;
+    }
+    bool changed = false;
+    if (!productName.empty() && it->getProductName() != productName) {
+        it->setProductName(productName);
+        changed = true;
+    }
+    if (unitPrice >= 0.0 && std::abs(it->getUnitPrice() - unitPrice) > 1e-9) {
+        it->setUnitPrice(unitPrice);
+        changed = true;
+    }
+    return changed;
 }
 
 void ShoppingCart::clear() {

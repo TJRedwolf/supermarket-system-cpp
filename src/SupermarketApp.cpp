@@ -130,10 +130,12 @@ int SupermarketApp::userMenu() const {
 
 int SupermarketApp::adminMenu() const {
     const std::size_t lowCount = inventory_.countLowStock(kLowStockThreshold);
+    const std::string roleName = currentUser_ ? currentUser_->getRoleName() : "管理员";
+    const std::string username = currentUser_ ? currentUser_->getUsername() : "admin";
     ConsoleUI::printStatusBar(
         "超市管理系统",
-        "管理员",
-        "admin",
+        roleName,
+        username,
         "低库存预警(<" + std::to_string(kLowStockThreshold) + "): " +
             std::to_string(lowCount) + " 种");
     ConsoleUI::printHeader("管理员菜单", 36);
@@ -144,9 +146,10 @@ int SupermarketApp::adminMenu() const {
     std::cout << "5. 删除商品\n";
     std::cout << "6. 销售统计\n";
     std::cout << "7. 订单流水与分类营收统计\n";
-    std::cout << "8. 返回上级\n";
+    std::cout << "8. 修改密码\n";
+    std::cout << "9. 返回上级\n";
     ConsoleUI::printSeparator(40, '-');
-    return inputNumber<int>("请选择对应数字 1-8：", 1, 8);
+    return inputNumber<int>("请选择对应数字 1-9：", 1, 9);
 }
 
 void SupermarketApp::handleRegister() {
@@ -201,16 +204,32 @@ void SupermarketApp::handleUserLogin() {
 }
 
 void SupermarketApp::handleAdminLogin() {
+    std::string username = ConsoleUI::inputString("请输入管理员账号（直接回车默认 admin）：", true);
+    if (username.empty()) {
+        username = "admin";
+    }
     std::string password = ConsoleUI::inputString("请输入管理员密码：");
-    if (password != "admin") {
-        ConsoleUI::printError("密码错误！");
+    std::unique_ptr<User> user = accountManager_.login(username, password);
+    if (!user) {
+        ConsoleUI::printError("管理员账号或密码错误！");
         return;
     }
+    if (!user->isAdmin()) {
+        accountManager_.logout();
+        ConsoleUI::printWarning("该账号不是管理员账号，请使用“用户登录”入口！");
+        return;
+    }
+
+    currentUser_ = std::move(user);
     ConsoleUI::printSuccess("管理员登录成功！");
+    currentUser_->showRoleBanner();
     ConsoleUI::loading();
     ConsoleUI::clear();
 
     runAdminSession();
+
+    accountManager_.logout();
+    currentUser_.reset();
 }
 
 void SupermarketApp::runUserSession() {
@@ -293,19 +312,24 @@ void SupermarketApp::runAdminSession() {
             int choice = adminMenu();
             if (choice == 1) {
                 inventory_.interactiveAdd();
+                inventory_.save();
             } else if (choice == 2) {
                 inventory_.showAdminProducts(true);
             } else if (choice == 3) {
                 inventory_.interactiveQueryAdmin();
             } else if (choice == 4) {
                 inventory_.interactiveModify();
+                inventory_.save();
             } else if (choice == 5) {
                 inventory_.interactiveDelete();
+                inventory_.save();
             } else if (choice == 6) {
                 inventory_.showSalesReport();
             } else if (choice == 7) {
                 orderManager_.printRevenueReport();
             } else if (choice == 8) {
+                handleChangePassword();
+            } else if (choice == 9) {
                 ConsoleUI::clear();
                 return;
             }
@@ -440,8 +464,9 @@ void SupermarketApp::checkout() {
         return;
     }
 
-    // 预检阶段：在扣减任何库存前先校验商品存在性、库存充足性与多态优惠小计
+    // 预检阶段：在扣减任何库存前先校验商品存在性、库存充足性，并用最新库存单价刷新购物车
     double rawTotal = 0.0;
+    bool cartSynced = false;
     std::vector<OrderItem> orderItems;
     orderItems.reserve(cart_.size());
 
@@ -456,6 +481,9 @@ void SupermarketApp::checkout() {
                                   std::to_string(product->getStock()) + " 件），无法结算！");
             return;
         }
+        if (cart_.syncItemInfo(product->getId(), product->getName(), product->getSellPrice())) {
+            cartSynced = true;
+        }
         double lineTotal = product->calcSalePrice(item.getQuantity());
         rawTotal += lineTotal;
 
@@ -467,6 +495,9 @@ void SupermarketApp::checkout() {
         orderItem.quantity = item.getQuantity();
         orderItem.lineTotal = lineTotal;
         orderItems.push_back(std::move(orderItem));
+    }
+    if (cartSynced) {
+        ConsoleUI::printWarning("检测到部分商品价格或名称已更新，已同步最新价格至结算清单。");
     }
 
     cart_.display("结算清单");
@@ -491,32 +522,49 @@ void SupermarketApp::checkout() {
         return;
     }
 
-    // 扣减库存并更新会员累计消费（达标自动升级为 VIP）
-    for (const auto& item : cart_.getItems()) {
-        inventory_.purchaseProduct(item.getProductId(), item.getQuantity());
+    // 事务执行阶段：记录已扣减库存并在后续持久化失败时自动调用 restoreStock() 回滚
+    std::vector<std::pair<int, int>> deducted;
+    deducted.reserve(cart_.size());
+    const std::string buyerName = currentUser_ ? currentUser_->getUsername() : "guest";
+    std::unique_ptr<User> updatedUser;
+    Order order;
+
+    try {
+        for (const auto& item : cart_.getItems()) {
+            inventory_.purchaseProduct(item.getProductId(), item.getQuantity());
+            deducted.emplace_back(item.getProductId(), item.getQuantity());
+        }
+
+        if (currentUser_) {
+            updatedUser = accountManager_.recordPurchase(buyerName, payable);
+        }
+
+        order = orderManager_.createOrder(buyerName, std::move(orderItems), originalTotal, payable);
+        inventory_.save();
+        cart_.clear();
+        cart_.save();
+    } catch (...) {
+        for (const auto& entry : deducted) {
+            if (Product* p = inventory_.findById(entry.first)) {
+                p->restoreStock(entry.second);
+            }
+        }
+        throw;
     }
 
-    const std::string buyerName = currentUser_ ? currentUser_->getUsername() : "guest";
-    if (currentUser_) {
+    if (currentUser_ && updatedUser) {
         std::string prevRole = currentUser_->getRoleCode();
-        currentUser_ = accountManager_.recordPurchase(buyerName, payable);
-        if (currentUser_ && prevRole != "VIP" && currentUser_->getRoleCode() == "VIP") {
+        currentUser_ = std::move(updatedUser);
+        if (prevRole != "VIP" && currentUser_->getRoleCode() == "VIP") {
             ConsoleUI::printSuccess("恭喜您累计消费达到升级条件，已自动升级为：" +
                                     currentUser_->getRoleName() + "！");
         }
     }
 
-    // 生成正式订单、写入 orders.txt 并打印格式化购物小票
-    Order order = orderManager_.createOrder(buyerName, std::move(orderItems), originalTotal, payable);
     order.printReceipt();
-
     std::cout << std::fixed << std::setprecision(2)
               << "找零：" << (pay - payable) << " 元\n";
     ConsoleUI::printSuccess("结算成功，感谢您的光临！");
-
-    cart_.clear();
-    cart_.save();
-    inventory_.save();
 }
 
 void SupermarketApp::viewOrderHistory() const {

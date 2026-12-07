@@ -74,6 +74,11 @@ public:
                                    int availableStock = -1);
 
     /**
+     * @brief 使用最新库存品名与售价同步指定货号的购物车条目，若有变更返回 true
+     */
+    bool syncItemInfo(int productId, const std::string& productName, double unitPrice);
+
+    /**
      * @brief 加入或合并一条购物车条目
      * @throws InvalidInputException 数量 <= 0、单价 < 0 或品名为空时抛出
      */

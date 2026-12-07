@@ -15,20 +15,25 @@ AccountManager::AccountManager(std::string filePath)
 
 void AccountManager::loadUsers() {
     users_.clear();
+    bool hasAdmin = false;
     std::ifstream ifs(filePath_);
-    if (!ifs.is_open()) {
-        return;
+    if (ifs.is_open()) {
+        std::string line;
+        while (std::getline(ifs, line)) {
+            if (line.empty()) {
+                continue;
+            }
+            auto user = User::deserialize(line);
+            if (user && !userExists(user->getUsername())) {
+                if (user->isAdmin()) {
+                    hasAdmin = true;
+                }
+                users_.push_back(std::move(user));
+            }
+        }
     }
-
-    std::string line;
-    while (std::getline(ifs, line)) {
-        if (line.empty()) {
-            continue;
-        }
-        auto user = User::deserialize(line);
-        if (user && !userExists(user->getUsername())) {
-            users_.push_back(std::move(user));
-        }
+    if (!hasAdmin && !userExists("admin")) {
+        users_.push_back(std::make_unique<Admin>("admin", "admin"));
     }
 }
 
