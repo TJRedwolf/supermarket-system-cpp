@@ -1,0 +1,268 @@
+#include "ShoppingCart.h"
+#include "ConsoleUI.h"
+#include "Exceptions.h"
+
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <vector>
+
+namespace supermarket {
+
+ShoppingCart::ShoppingCart(std::string filePath)
+    : filePath_(std::move(filePath)) {}
+
+void ShoppingCart::setOwner(const std::string& username) {
+    ownerUsername_ = username;
+}
+
+void ShoppingCart::load(const std::string& username) {
+    ownerUsername_ = username;
+    items_.clear();
+    if (ownerUsername_.empty()) {
+        return;
+    }
+
+    std::ifstream ifs(filePath_);
+    if (!ifs.is_open()) {
+        return;
+    }
+
+    std::string fileUser;
+    int productId = 0;
+    std::string productName;
+    double price = 0.0;
+    int quantity = 0;
+
+    while (ifs >> fileUser >> productId >> productName >> price >> quantity) {
+        if (fileUser != ownerUsername_ || quantity <= 0) {
+            continue;
+        }
+        auto it = findByProductId(productId);
+        if (it != items_.end()) {
+            it->addQuantity(quantity);
+        } else {
+            items_.emplace_back(productId, productName, price, quantity);
+        }
+    }
+}
+
+void ShoppingCart::save() const {
+    if (ownerUsername_.empty()) {
+        return;
+    }
+
+    struct RawCartRecord {
+        std::string user;
+        int id;
+        std::string name;
+        double price;
+        int quantity;
+    };
+
+    std::vector<RawCartRecord> otherRecords;
+    std::ifstream ifs(filePath_);
+    if (ifs.is_open()) {
+        RawCartRecord rec{};
+        while (ifs >> rec.user >> rec.id >> rec.name >> rec.price >> rec.quantity) {
+            if (rec.user != ownerUsername_) {
+                otherRecords.push_back(std::move(rec));
+            }
+        }
+        ifs.close();
+    }
+
+    std::ofstream ofs(filePath_, std::ios::trunc);
+    if (!ofs.is_open()) {
+        throw FileIOException("无法打开购物车文件进行写入: " + filePath_);
+    }
+
+    ofs << std::fixed << std::setprecision(2);
+    for (const auto& rec : otherRecords) {
+        ofs << rec.user << ' ' << rec.id << ' ' << rec.name << ' '
+            << rec.price << ' ' << rec.quantity << '\n';
+    }
+    for (const auto& item : items_) {
+        ofs << ownerUsername_ << ' ' << item.getProductId() << ' '
+            << item.getProductName() << ' ' << item.getUnitPrice() << ' '
+            << item.getQuantity() << '\n';
+    }
+
+    if (!ofs.good()) {
+        throw FileIOException("写入购物车文件失败: " + filePath_);
+    }
+}
+
+void ShoppingCart::addItem(int productId,
+                           const std::string& productName,
+                           double unitPrice,
+                           int quantity,
+                           int availableStock) {
+    if (productName.empty()) {
+        throw InvalidInputException("商品名称不能为空！");
+    }
+    if (unitPrice < 0.0) {
+        throw InvalidInputException("商品单价不能为负数！");
+    }
+    if (quantity <= 0) {
+        throw InvalidInputException("购买数量必须大于 0！");
+    }
+
+    const int currentQty = getItemQuantity(productId);
+    if (availableStock >= 0 && (currentQty + quantity) > availableStock) {
+        std::ostringstream oss;
+        oss << "库存不足！当前最多可购买 "
+            << (availableStock > currentQty ? availableStock - currentQty : 0)
+            << " 件。";
+        throw InsufficientStockException(oss.str());
+    }
+
+    auto it = findByProductId(productId);
+    if (it != items_.end()) {
+        it->setProductName(productName);
+        it->setUnitPrice(unitPrice);
+        it->addQuantity(quantity);
+    } else {
+        items_.emplace_back(productId, productName, unitPrice, quantity);
+    }
+}
+
+bool ShoppingCart::removeItemByProductId(int productId) {
+    auto it = findByProductId(productId);
+    if (it == items_.end()) {
+        return false;
+    }
+    items_.erase(it);
+    return true;
+}
+
+void ShoppingCart::removeItemByIndex(std::size_t oneBasedIndex) {
+    auto it = findByIndex(oneBasedIndex);
+    items_.erase(it);
+}
+
+void ShoppingCart::updateQuantityByIndex(std::size_t oneBasedIndex,
+                                         int newQuantity,
+                                         int availableStock) {
+    if (newQuantity <= 0) {
+        throw InvalidInputException("购买数量必须大于 0！");
+    }
+    if (availableStock >= 0 && newQuantity > availableStock) {
+        throw InsufficientStockException("购买数量超过当前库存！");
+    }
+    auto it = findByIndex(oneBasedIndex);
+    it->setQuantity(newQuantity);
+}
+
+bool ShoppingCart::updateQuantityByProductId(int productId,
+                                             int newQuantity,
+                                             int availableStock) {
+    if (newQuantity <= 0) {
+        throw InvalidInputException("购买数量必须大于 0！");
+    }
+    if (availableStock >= 0 && newQuantity > availableStock) {
+        throw InsufficientStockException("购买数量超过当前库存！");
+    }
+    auto it = findByProductId(productId);
+    if (it == items_.end()) {
+        return false;
+    }
+    it->setQuantity(newQuantity);
+    return true;
+}
+
+void ShoppingCart::clear() {
+    items_.clear();
+}
+
+int ShoppingCart::getItemQuantity(int productId) const {
+    auto it = findByProductId(productId);
+    return it == items_.end() ? 0 : it->getQuantity();
+}
+
+int ShoppingCart::getTotalQuantity() const {
+    int total = 0;
+    for (const auto& item : items_) {
+        total += item.getQuantity();
+    }
+    return total;
+}
+
+double ShoppingCart::getTotalAmount() const {
+    double total = 0.0;
+    for (const auto& item : items_) {
+        total += item.getSubtotal();
+    }
+    return total;
+}
+
+const CartItem& ShoppingCart::getItemAt(std::size_t oneBasedIndex) const {
+    return *findByIndex(oneBasedIndex);
+}
+
+void ShoppingCart::display(const std::string& title) const {
+    if (items_.empty()) {
+        std::cout << "购物车为空！\n";
+        return;
+    }
+
+    std::cout << "\n========== " << title << " ==========\n";
+    std::cout << "+------+------+--------------+----------+--------+----------+\n";
+    std::cout << "| 序号 | 货号 | ";
+    ConsoleUI::printText("品名", 12);
+    std::cout << " | 单价     | 数量   | 小计     |\n";
+    std::cout << "+------+------+--------------+----------+--------+----------+\n";
+
+    std::size_t index = 1;
+    std::cout << std::fixed << std::setprecision(2);
+    for (const auto& item : items_) {
+        std::cout << "| " << std::left << std::setw(4) << index << " | "
+                  << std::setw(4) << item.getProductId() << " | ";
+        ConsoleUI::printText(item.getProductName(), 12);
+        std::cout << " | " << std::setw(8) << item.getUnitPrice()
+                  << " | " << std::setw(6) << item.getQuantity()
+                  << " | " << std::setw(8) << item.getSubtotal() << " |\n";
+        ++index;
+    }
+    std::cout << "+------+------+--------------+----------+--------+----------+\n";
+    std::cout << std::defaultfloat;
+}
+
+std::list<CartItem>::iterator ShoppingCart::findByProductId(int productId) {
+    for (auto it = items_.begin(); it != items_.end(); ++it) {
+        if (it->getProductId() == productId) {
+            return it;
+        }
+    }
+    return items_.end();
+}
+
+std::list<CartItem>::const_iterator ShoppingCart::findByProductId(int productId) const {
+    for (auto it = items_.begin(); it != items_.end(); ++it) {
+        if (it->getProductId() == productId) {
+            return it;
+        }
+    }
+    return items_.end();
+}
+
+std::list<CartItem>::iterator ShoppingCart::findByIndex(std::size_t oneBasedIndex) {
+    if (oneBasedIndex == 0 || oneBasedIndex > items_.size()) {
+        throw InvalidInputException("商品序号无效！");
+    }
+    auto it = items_.begin();
+    std::advance(it, static_cast<std::ptrdiff_t>(oneBasedIndex - 1));
+    return it;
+}
+
+std::list<CartItem>::const_iterator ShoppingCart::findByIndex(std::size_t oneBasedIndex) const {
+    if (oneBasedIndex == 0 || oneBasedIndex > items_.size()) {
+        throw InvalidInputException("商品序号无效！");
+    }
+    auto it = items_.begin();
+    std::advance(it, static_cast<std::ptrdiff_t>(oneBasedIndex - 1));
+    return it;
+}
+
+} // namespace supermarket
