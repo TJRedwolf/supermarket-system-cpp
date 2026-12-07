@@ -110,7 +110,7 @@ double Product::getProfit() const noexcept {
     return (sellPrice_ - costPrice_) * static_cast<double>(sold_);
 }
 
-std::string Product::serialize() const {
+std::string Product::serializeBase() const {
     std::ostringstream oss;
     oss << name_ << ' '
         << id_ << ' '
@@ -119,22 +119,6 @@ std::string Product::serialize() const {
         << stock_ << ' '
         << sold_;
     return oss.str();
-}
-
-Product Product::deserialize(const std::string& line) {
-    std::istringstream iss(line);
-    std::string name;
-    int id = 0;
-    double costPrice = 0.0;
-    double sellPrice = 0.0;
-    int stock = 0;
-    int sold = 0;
-
-    if (!(iss >> name >> id >> costPrice >> sellPrice >> stock >> sold)) {
-        throw InvalidInputException("库存数据行格式无效: " + line);
-    }
-
-    return Product(id, name, costPrice, sellPrice, stock, sold);
 }
 
 } // namespace supermarket

@@ -1,6 +1,7 @@
 #include "Inventory.h"
 #include "ConsoleUI.h"
 #include "Exceptions.h"
+#include "ProductTypes.h"
 
 #include <algorithm>
 #include <fstream>
@@ -26,7 +27,7 @@ void Inventory::load() {
         if (ConsoleUI::trim(line).empty()) {
             continue;
         }
-        products_.push_back(Product::deserialize(line));
+        products_.push_back(createProductFromLine(line));
     }
 }
 
@@ -37,7 +38,7 @@ void Inventory::save() const {
     }
 
     for (const auto& product : products_) {
-        fout << product.serialize() << '\n';
+        fout << product->serialize() << '\n';
     }
     if (!fout) {
         throw FileIOException("写入库存文件失败: " + filePath_);
@@ -45,9 +46,9 @@ void Inventory::save() const {
 }
 
 Product* Inventory::findById(int id) {
-    for (auto& product : products_) {
-        if (product.getId() == id) {
-            return &product;
+    for (const auto& product : products_) {
+        if (product->getId() == id) {
+            return product.get();
         }
     }
     return nullptr;
@@ -55,8 +56,8 @@ Product* Inventory::findById(int id) {
 
 const Product* Inventory::findById(int id) const {
     for (const auto& product : products_) {
-        if (product.getId() == id) {
-            return &product;
+        if (product->getId() == id) {
+            return product.get();
         }
     }
     return nullptr;
@@ -65,8 +66,8 @@ const Product* Inventory::findById(int id) const {
 std::vector<const Product*> Inventory::findByName(const std::string& name) const {
     std::vector<const Product*> matches;
     for (const auto& product : products_) {
-        if (product.getName() == name) {
-            matches.push_back(&product);
+        if (product->getName() == name) {
+            matches.push_back(product.get());
         }
     }
     return matches;
@@ -76,13 +77,18 @@ int Inventory::nextId() const noexcept {
     return static_cast<int>(products_.size()) + 1;
 }
 
-void Inventory::addProduct(const Product& product) {
-    products_.push_back(product);
+void Inventory::addProduct(std::unique_ptr<Product> product) {
+    if (!product) {
+        throw InvalidInputException("不能添加空商品对象。");
+    }
+    products_.push_back(std::move(product));
 }
 
 bool Inventory::removeProductById(int id) {
     auto it = std::find_if(products_.begin(), products_.end(),
-                           [id](const Product& p) { return p.getId() == id; });
+                           [id](const std::unique_ptr<Product>& p) {
+                               return p->getId() == id;
+                           });
     if (it == products_.end()) {
         return false;
     }
@@ -93,22 +99,25 @@ bool Inventory::removeProductById(int id) {
 
 void Inventory::sort(SortMode mode) {
     std::sort(products_.begin(), products_.end(),
-              [mode](const Product& a, const Product& b) {
+              [mode](const std::unique_ptr<Product>& a,
+                     const std::unique_ptr<Product>& b) {
                   if (mode == SortMode::ByPriceAsc) {
-                      if (a.getSellPrice() != b.getSellPrice()) {
-                          return a.getSellPrice() < b.getSellPrice();
+                      if (a->getSellPrice() != b->getSellPrice()) {
+                          return a->getSellPrice() < b->getSellPrice();
                       }
                   }
-                  return a.getId() < b.getId();
+                  return a->getId() < b->getId();
               });
 }
 
-void Inventory::purchaseProduct(int id, int quantity) {
+double Inventory::purchaseProduct(int id, int quantity) {
     Product* product = findById(id);
     if (product == nullptr) {
         throw InvalidInputException("商品货号不存在: " + std::to_string(id));
     }
+    double total = product->calcSalePrice(quantity);
     product->deductStock(quantity);
+    return total;
 }
 
 bool Inventory::warnIfEmpty() const {
@@ -130,7 +139,7 @@ SortMode Inventory::chooseSortMode() const {
 
 void Inventory::resetIds() {
     for (std::size_t i = 0; i < products_.size(); ++i) {
-        products_[i].setId(static_cast<int>(i) + 1);
+        products_[i]->setId(static_cast<int>(i) + 1);
     }
 }
 
@@ -138,7 +147,7 @@ std::vector<const Product*> Inventory::collectPointers() const {
     std::vector<const Product*> ptrs;
     ptrs.reserve(products_.size());
     for (const auto& product : products_) {
-        ptrs.push_back(&product);
+        ptrs.push_back(product.get());
     }
     return ptrs;
 }
@@ -146,7 +155,7 @@ std::vector<const Product*> Inventory::collectPointers() const {
 void Inventory::printTable(const std::vector<const Product*>& items,
                            bool showCost,
                            bool showSold) const {
-    std::string border = "+------+--------------+";
+    std::string border = "+------+--------------+--------+";
     if (showCost) {
         border += "----------+";
     }
@@ -154,10 +163,13 @@ void Inventory::printTable(const std::vector<const Product*>& items,
     if (showSold) {
         border += "--------+";
     }
+    border += "------------------------------+";
 
     std::cout << border << '\n';
     std::cout << "| 货号 | ";
     ConsoleUI::printText("品名", 12);
+    std::cout << " | ";
+    ConsoleUI::printText("类别", 6);
     if (showCost) {
         std::cout << " | 进价    ";
     }
@@ -165,12 +177,16 @@ void Inventory::printTable(const std::vector<const Product*>& items,
     if (showSold) {
         std::cout << " 已售   |";
     }
-    std::cout << '\n' << border << '\n';
+    std::cout << ' ';
+    ConsoleUI::printText("特性/优惠", 28);
+    std::cout << " |\n" << border << '\n';
 
     std::cout << std::fixed << std::setprecision(2);
     for (const Product* item : items) {
         std::cout << "| " << std::left << std::setw(4) << item->getId() << " | ";
         ConsoleUI::printText(item->getName(), 12);
+        std::cout << " | ";
+        ConsoleUI::printText(item->getCategory(), 6);
         if (showCost) {
             std::cout << " | " << std::left << std::setw(8) << item->getCostPrice();
         }
@@ -179,7 +195,9 @@ void Inventory::printTable(const std::vector<const Product*>& items,
         if (showSold) {
             std::cout << ' ' << std::left << std::setw(6) << item->getSold() << " |";
         }
-        std::cout << '\n';
+        std::cout << ' ';
+        ConsoleUI::printText(item->getExtraInfo(), 28);
+        std::cout << " |\n";
     }
     std::cout << border << '\n';
     std::cout << std::right;
@@ -197,6 +215,10 @@ void Inventory::interactiveAdd() {
             std::cout << "品名不能包含空格，请重新输入。\n";
             continue;
         }
+
+        std::cout << "请选择商品类别：1.食品  2.饮品  3.日用品\n";
+        int catChoice = ConsoleUI::inputInt("请选择类别 (1-3)：", 1, 3);
+
         double costPrice = ConsoleUI::inputDouble("请输入进价：");
         double sellPrice = ConsoleUI::inputDouble("请输入售价：");
         int stock = ConsoleUI::inputInt("请输入库存数量：");
@@ -206,7 +228,26 @@ void Inventory::interactiveAdd() {
             continue;
         }
 
-        products_.emplace_back(nextId(), name, costPrice, sellPrice, stock, 0);
+        int id = nextId();
+        if (catChoice == 1) {
+            int shelfLife = ConsoleUI::inputInt("请输入保质期天数：", 1, 36500);
+            char nearCh = ConsoleUI::inputChar("是否临期(8折)? (y/n)：", true);
+            bool nearExpiry = (nearCh == 'y' || nearCh == 'Y');
+            products_.push_back(std::make_unique<FoodProduct>(
+                id, name, costPrice, sellPrice, stock, 0, shelfLife, nearExpiry));
+        } else if (catChoice == 2) {
+            int shelfLife = ConsoleUI::inputInt("请输入保质期天数：", 1, 36500);
+            int volumeMl = ConsoleUI::inputInt("请输入容量(ml)：", 1, 100000);
+            products_.push_back(std::make_unique<BeverageProduct>(
+                id, name, costPrice, sellPrice, stock, 0, shelfLife, volumeMl));
+        } else {
+            std::string spec = ConsoleUI::inputString("请输入规格/材质：", false);
+            if (spec.find(' ') != std::string::npos) {
+                spec = "标准";
+            }
+            products_.push_back(std::make_unique<DailyProduct>(
+                id, name, costPrice, sellPrice, stock, 0, spec));
+        }
         std::cout << "添加成功！\n";
     }
 }
@@ -365,10 +406,10 @@ void Inventory::showSalesReport() const {
     printTable(collectPointers(), true, true);
 
     for (const auto& item : products_) {
-        stockCost += item.getStockCost();
-        stockValue += item.getStockValue();
-        salesMoney += item.getSalesRevenue();
-        profit += item.getProfit();
+        stockCost += item->getStockCost();
+        stockValue += item->getStockValue();
+        salesMoney += item->getSalesRevenue();
+        profit += item->getProfit();
     }
 
     std::cout << std::fixed << std::setprecision(2);

@@ -4,6 +4,7 @@
 #include "Product.h"
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -18,13 +19,13 @@ enum class SortMode {
 };
 
 /**
- * @brief Manages the collection of products and persistence to inventory.txt.
+ * @brief Manages the collection of polymorphic products and persistence to inventory.txt.
  */
 class Inventory {
 public:
     explicit Inventory(std::string filePath = "inventory.txt");
 
-    // Persistence (backward-compatible with inventory.txt)
+    // Persistence (backward-compatible with legacy inventory.txt)
     void load();
     void save() const;
 
@@ -34,17 +35,21 @@ public:
     // Core data access & mutations
     bool empty() const noexcept { return products_.empty(); }
     std::size_t size() const noexcept { return products_.size(); }
-    const std::vector<Product>& getAll() const noexcept { return products_; }
+    const std::vector<std::unique_ptr<Product>>& getAll() const noexcept { return products_; }
 
     Product* findById(int id);
     const Product* findById(int id) const;
     std::vector<const Product*> findByName(const std::string& name) const;
 
     int nextId() const noexcept;
-    void addProduct(const Product& product);
+    void addProduct(std::unique_ptr<Product> product);
     bool removeProductById(int id);
     void sort(SortMode mode);
-    void purchaseProduct(int id, int quantity);
+
+    /**
+     * @brief Deducts stock and returns the polymorphic sale price for the given quantity.
+     */
+    double purchaseProduct(int id, int quantity);
 
     // Interactive console workflows
     void interactiveAdd();
@@ -57,7 +62,7 @@ public:
     void showSalesReport() const;
 
 private:
-    std::vector<Product> products_;
+    std::vector<std::unique_ptr<Product>> products_;
     std::string filePath_;
 
     bool warnIfEmpty() const;

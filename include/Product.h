@@ -1,12 +1,13 @@
 #ifndef PRODUCT_H
 #define PRODUCT_H
 
+#include <memory>
 #include <string>
 
 namespace supermarket {
 
 /**
- * @brief Represents a product item in the supermarket inventory.
+ * @brief Abstract base class representing a product in the supermarket inventory.
  */
 class Product {
 public:
@@ -19,6 +20,14 @@ public:
             int sold = 0);
 
     virtual ~Product() = default;
+
+    // Pure virtual polymorphic interface (Wave 2)
+    virtual std::string getCategory() const = 0;
+    virtual std::string getTypeCode() const = 0;
+    virtual double calcSalePrice(int qty) const = 0;
+    virtual std::string getExtraInfo() const = 0;
+    virtual std::string serialize() const = 0;
+    virtual std::unique_ptr<Product> clone() const = 0;
 
     // Getters
     int getId() const noexcept { return id_; }
@@ -47,9 +56,8 @@ public:
     double getSalesRevenue() const noexcept;
     double getProfit() const noexcept;
 
-    // Persistence helpers (compatible with legacy inventory.txt format)
-    std::string serialize() const;
-    static Product deserialize(const std::string& line);
+protected:
+    std::string serializeBase() const;
 
 private:
     int id_ = 0;
