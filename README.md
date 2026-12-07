@@ -99,6 +99,16 @@ make asan
 make test
 ```
 
+Windows（CMD / PowerShell + MinGW）环境下可使用 `mingw32-make`（或直接用 `g++` 单行编译）：
+
+```powershell
+# 若已安装 MinGW 的 mingw32-make
+mingw32-make clean && mingw32-make && mingw32-make run
+
+# 若本机未安装 make，可直接使用 g++ 编译运行
+g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp -o supermarket.exe && .\supermarket.exe
+```
+
 如需关闭终端 ANSI 颜色输出，可设置环境变量：
 
 ```bash
