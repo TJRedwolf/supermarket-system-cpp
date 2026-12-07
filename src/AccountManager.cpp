@@ -3,6 +3,8 @@
 
 #include <cctype>
 #include <fstream>
+#include <iomanip>
+#include <iostream>
 
 namespace supermarket {
 
@@ -18,11 +20,14 @@ void AccountManager::loadUsers() {
         return;
     }
 
-    std::string username;
-    std::string password;
-    while (ifs >> username >> password) {
-        if (!userExists(username)) {
-            users_.emplace_back(username, password);
+    std::string line;
+    while (std::getline(ifs, line)) {
+        if (line.empty()) {
+            continue;
+        }
+        auto user = User::deserialize(line);
+        if (user && !userExists(user->getUsername())) {
+            users_.push_back(std::move(user));
         }
     }
 }
@@ -33,8 +38,8 @@ void AccountManager::saveUsers() const {
         throw FileIOException("无法打开用户文件进行写入: " + filePath_);
     }
 
-    for (const auto& entry : users_) {
-        ofs << entry.first << ' ' << entry.second << '\n';
+    for (const auto& user : users_) {
+        ofs << user->serialize() << '\n';
     }
 
     if (!ofs.good()) {
@@ -43,7 +48,8 @@ void AccountManager::saveUsers() const {
 }
 
 bool AccountManager::registerUser(const std::string& username,
-                                  const std::string& password) {
+                                  const std::string& password,
+                                  bool isAdmin) {
     validateCredential(username, "用户名");
     validateCredential(password, "密码");
 
@@ -52,25 +58,29 @@ bool AccountManager::registerUser(const std::string& username,
         return false;
     }
 
-    users_.emplace_back(username, password);
+    if (isAdmin) {
+        users_.push_back(std::make_unique<Admin>(username, password));
+    } else {
+        users_.push_back(std::make_unique<Customer>(username, password, 0.0));
+    }
     saveUsers();
     return true;
 }
 
-bool AccountManager::login(const std::string& username,
-                           const std::string& password) {
+std::unique_ptr<User> AccountManager::login(const std::string& username,
+                                            const std::string& password) {
     if (username.empty() || password.empty()) {
-        return false;
+        return nullptr;
     }
 
     loadUsers();
-    for (const auto& entry : users_) {
-        if (entry.first == username && entry.second == password) {
+    for (const auto& user : users_) {
+        if (user->getUsername() == username && user->getPassword() == password) {
             currentUsername_ = username;
-            return true;
+            return user->clone();
         }
     }
-    return false;
+    return nullptr;
 }
 
 void AccountManager::logout() {
@@ -89,26 +99,81 @@ bool AccountManager::changePassword(const std::string& oldPassword,
     validateCredential(newPassword, "新密码");
 
     loadUsers();
-    for (auto& entry : users_) {
-        if (entry.first == currentUsername_) {
-            if (entry.second != oldPassword) {
-                return false;
-            }
-            entry.second = newPassword;
-            saveUsers();
-            return true;
-        }
+    const std::size_t idx = findUserIndex(currentUsername_);
+    if (idx >= users_.size()) {
+        return false;
     }
-    return false;
+    if (users_[idx]->getPassword() != oldPassword) {
+        return false;
+    }
+    users_[idx]->setPassword(newPassword);
+    saveUsers();
+    return true;
+}
+
+std::unique_ptr<User> AccountManager::recordPurchase(const std::string& username,
+                                                     double amount) {
+    if (amount < 0.0) {
+        throw InvalidInputException("消费金额不能为负数！");
+    }
+
+    loadUsers();
+    const std::size_t idx = findUserIndex(username);
+    if (idx >= users_.size()) {
+        return nullptr;
+    }
+
+    User* basePtr = users_[idx].get();
+    if (auto* vip = dynamic_cast<VipCustomer*>(basePtr)) {
+        const int oldLevel = vip->getVipLevel();
+        vip->addSpent(amount);
+        vip->addPoints(static_cast<int>(amount));
+        vip->updateLevelBySpent();
+        if (vip->getVipLevel() > oldLevel) {
+            std::cout << "恭喜！您的 VIP 等级已提升至 " << vip->getVipLevel() << " 级！\n";
+        }
+        saveUsers();
+        return vip->clone();
+    }
+
+    if (auto* cust = dynamic_cast<Customer*>(basePtr)) {
+        cust->addSpent(amount);
+        if (cust->getTotalSpent() >= VipCustomer::kVipUpgradeThreshold) {
+            const double totalSpent = cust->getTotalSpent();
+            const int level = VipCustomer::computeLevelForSpent(totalSpent);
+            const int points = static_cast<int>(totalSpent);
+            auto upgraded = std::make_unique<VipCustomer>(
+                cust->getUsername(), cust->getPassword(), totalSpent, level, points);
+            users_[idx] = std::move(upgraded);
+            std::cout << std::fixed << std::setprecision(2)
+                      << "恭喜 " << username << "！累计消费满 "
+                      << VipCustomer::kVipUpgradeThreshold
+                      << " 元，已自动升级为 VIP会员(" << level << "级)！\n"
+                      << std::defaultfloat;
+        }
+        saveUsers();
+        return users_[idx]->clone();
+    }
+
+    return basePtr->clone();
 }
 
 bool AccountManager::userExists(const std::string& username) const {
-    for (const auto& entry : users_) {
-        if (entry.first == username) {
-            return true;
+    return findUserIndex(username) < users_.size();
+}
+
+const User* AccountManager::findUser(const std::string& username) const {
+    const std::size_t idx = findUserIndex(username);
+    return idx < users_.size() ? users_[idx].get() : nullptr;
+}
+
+std::size_t AccountManager::findUserIndex(const std::string& username) const {
+    for (std::size_t i = 0; i < users_.size(); ++i) {
+        if (users_[i]->getUsername() == username) {
+            return i;
         }
     }
-    return false;
+    return users_.size();
 }
 
 void AccountManager::validateCredential(const std::string& value,

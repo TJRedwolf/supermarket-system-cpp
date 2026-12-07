@@ -4,6 +4,9 @@
 #include "AccountManager.h"
 #include "Inventory.h"
 #include "ShoppingCart.h"
+#include "User.h"
+
+#include <memory>
 
 namespace supermarket {
 
@@ -23,6 +26,7 @@ private:
     Inventory inventory_;
     AccountManager accountManager_;
     ShoppingCart cart_;
+    std::unique_ptr<User> currentUser_;
 
     // Menus
     int selectRole() const;

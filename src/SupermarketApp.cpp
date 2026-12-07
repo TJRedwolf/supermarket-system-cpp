@@ -110,12 +110,20 @@ void SupermarketApp::handleRegister() {
 void SupermarketApp::handleUserLogin() {
     std::string username = ConsoleUI::inputString("请输入用户名：");
     std::string password = ConsoleUI::inputString("请输入密码：");
-    if (!accountManager_.login(username, password)) {
+    std::unique_ptr<User> user = accountManager_.login(username, password);
+    if (!user) {
         std::cout << "用户名或密码错误！\n";
         return;
     }
-    std::cout << "登录成功！欢迎 " << accountManager_.getCurrentUsername() << "！\n";
-    cart_.load(accountManager_.getCurrentUsername());
+    if (user->isAdmin()) {
+        accountManager_.logout();
+        std::cout << "该账号为管理员账号，请从“管理员登录”入口登录！\n";
+        return;
+    }
+    currentUser_ = std::move(user);
+    std::cout << "登录成功！欢迎 " << currentUser_->getUsername() << "！\n";
+    currentUser_->showRoleBanner();
+    cart_.load(currentUser_->getUsername());
     ConsoleUI::loading();
     ConsoleUI::clear();
 
@@ -124,6 +132,7 @@ void SupermarketApp::handleUserLogin() {
     cart_.save();
     cart_.clear();
     accountManager_.logout();
+    currentUser_.reset();
 }
 
 void SupermarketApp::handleAdminLogin() {
@@ -307,20 +316,30 @@ void SupermarketApp::checkout() {
         std::cout << "购物车为空，无法结算！\n";
         return;
     }
+    double rawTotal = 0.0;
     for (const auto& item : cart_.getItems()) {
         const Product* product = inventory_.findById(item.getProductId());
         if (product == nullptr || item.getQuantity() > product->getStock()) {
             std::cout << "购物车中有商品库存不足，无法结算！\n";
             return;
         }
+        rawTotal += product->calcSalePrice(item.getQuantity());
     }
 
     cart_.display("结算清单");
-    double total = cart_.getTotalAmount();
-    std::cout << std::fixed << std::setprecision(2)
-              << "应付金额：" << total << " 元\n";
+    double discountRate = currentUser_ ? currentUser_->getDiscountRate() : 1.0;
+    double payable = rawTotal * discountRate;
+    std::cout << std::fixed << std::setprecision(2);
+    if (rawTotal < cart_.getTotalAmount() - 1e-6) {
+        std::cout << "商品活动优惠后小计：" << rawTotal << " 元\n";
+    }
+    if (discountRate < 1.0 && currentUser_) {
+        std::cout << "会员身份 [" << currentUser_->getRoleName() << "] 享 "
+                  << static_cast<int>(discountRate * 100 + 0.5) << "% 折扣\n";
+    }
+    std::cout << "应付金额：" << payable << " 元\n";
     double pay = ConsoleUI::inputDouble("请输入实付金额：");
-    if (pay < total) {
+    if (pay < payable) {
         std::cout << "金额不足，交易取消，购物车保留。\n";
         return;
     }
@@ -329,8 +348,17 @@ void SupermarketApp::checkout() {
         inventory_.purchaseProduct(item.getProductId(), item.getQuantity());
     }
 
+    if (currentUser_) {
+        std::string prevRole = currentUser_->getRoleCode();
+        currentUser_ = accountManager_.recordPurchase(currentUser_->getUsername(), payable);
+        if (currentUser_ && prevRole != "VIP" && currentUser_->getRoleCode() == "VIP") {
+            std::cout << "恭喜您累计消费达到升级条件，已自动升级为："
+                      << currentUser_->getRoleName() << "！\n";
+        }
+    }
+
     std::cout << std::fixed << std::setprecision(2)
-              << "找零：" << (pay - total) << " 元\n";
+              << "找零：" << (pay - payable) << " 元\n";
     std::cout << "结算成功，感谢您的光临！\n";
 
     cart_.clear();
