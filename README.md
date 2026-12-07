@@ -47,7 +47,7 @@ User (抽象基类：用户名/密码、纯虚接口 getRoleCode/getRoleName/get
 ## 4. 目录结构
 
 ```text
-cpp/supermarket/
+supermarket-system-cpp/
 ├── Makefile                  # C++17 构建配置（all / run / clean）
 ├── README.md                 # 项目说明文档
 ├── ROADMAP.md                # 7 阶段 22 步重构路线图
@@ -85,7 +85,7 @@ cpp/supermarket/
 
 ## 5. 编译与运行
 
-在项目根目录 `cpp/supermarket` 下执行：
+在仓库根目录下执行：
 
 ```bash
 # 清理并全量编译（g++ -std=c++17 -Wall -Wextra -Iinclude）
