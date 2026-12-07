@@ -3,6 +3,7 @@
 
 #include "AccountManager.h"
 #include "Inventory.h"
+#include "Order.h"
 #include "ShoppingCart.h"
 #include "User.h"
 
@@ -26,6 +27,7 @@ private:
     Inventory inventory_;
     AccountManager accountManager_;
     ShoppingCart cart_;
+    OrderManager orderManager_;
     std::unique_ptr<User> currentUser_;
 
     // Menus
@@ -47,7 +49,11 @@ private:
     void updateCartQuantity();
     void clearCart();
     void checkout();
+    void viewOrderHistory() const;
     void handleChangePassword();
+
+    // Admin helpers
+    void showLowStockAlert() const;
 };
 
 } // namespace supermarket

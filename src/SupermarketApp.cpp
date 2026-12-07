@@ -6,26 +6,57 @@
 
 #include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace supermarket {
+
+namespace {
+
+constexpr int kLowStockThreshold = 15;
+
+std::string formatDecimal(double value) {
+    std::ostringstream oss;
+    oss << std::fixed << std::setprecision(2) << value;
+    return oss.str();
+}
+
+} // namespace
 
 SupermarketApp::SupermarketApp()
     : inventory_("inventory.txt")
     , accountManager_("users.txt")
-    , cart_("cart.txt") {}
+    , cart_("cart.txt")
+    , orderManager_("orders.txt") {}
 
 void SupermarketApp::run() {
-    inventory_.load();
-    accountManager_.loadUsers();
-
-    if (!inventory_.empty()) {
-        std::cout << "已加载" << inventory_.size() << "种商品\n\n";
+    try {
+        inventory_.load();
+    } catch (const SupermarketException& e) {
+        ConsoleUI::printWarning(std::string("加载库存数据时遇到异常，已跳过异常记录：") + e.what());
+    }
+    try {
+        accountManager_.loadUsers();
+    } catch (const SupermarketException& e) {
+        ConsoleUI::printWarning(std::string("加载用户数据时遇到异常，已跳过异常记录：") + e.what());
+    }
+    try {
+        orderManager_.load();
+    } catch (const SupermarketException& e) {
+        ConsoleUI::printWarning(std::string("加载历史订单时遇到异常，已跳过异常记录：") + e.what());
     }
 
-    std::cout << "*************************************\n";
-    std::cout << "\t欢迎进入超市管理系统\n";
-    std::cout << "*************************************\n";
+    if (!inventory_.empty()) {
+        ConsoleUI::printSuccess("已加载 " + std::to_string(inventory_.size()) + " 种商品。");
+    } else {
+        ConsoleUI::printWarning("当前库存为空，请先由管理员录入商品。");
+    }
+
+    std::cout << ConsoleUI::titleText("*************************************") << "\n";
+    std::cout << ConsoleUI::titleText("        欢迎进入超市管理系统         ") << "\n";
+    std::cout << ConsoleUI::titleText("*************************************") << "\n";
     ConsoleUI::loading();
     ConsoleUI::clear();
 
@@ -45,7 +76,7 @@ void SupermarketApp::run() {
                         cart_.save();
                     }
                     inventory_.save();
-                    std::cout << "欢迎下次使用\n";
+                    ConsoleUI::printSuccess("欢迎下次使用，再见！");
                     ConsoleUI::pause();
                     return;
                 }
@@ -54,57 +85,78 @@ void SupermarketApp::run() {
             if (std::cin.eof()) {
                 return;
             }
-            std::cout << "操作失败：" << e.what() << "\n";
+            ConsoleUI::printError(std::string("操作失败：") + e.what());
         }
     }
 }
 
 int SupermarketApp::selectRole() const {
-    std::cout << "\n请选择操作：\n";
-    std::cout << "1.用户注册\n";
-    std::cout << "2.用户登录\n";
-    std::cout << "3.管理员登录\n";
-    std::cout << "4.退出系统\n";
-    ConsoleUI::printSeparator(37, '-');
-    return inputNumber<int>("请选择对应数字1-4：", 1, 4);
+    ConsoleUI::printStatusBar(
+        "超市管理系统",
+        "未登录",
+        "访客",
+        "在售商品: " + std::to_string(inventory_.size()) + " 种 | 历史订单: " +
+            std::to_string(orderManager_.getOrderCount()) + " 笔");
+    std::cout << "1. 用户注册\n";
+    std::cout << "2. 用户登录\n";
+    std::cout << "3. 管理员登录\n";
+    std::cout << "4. 退出系统\n";
+    ConsoleUI::printSeparator(40, '-');
+    return inputNumber<int>("请选择对应数字 1-4：", 1, 4);
 }
 
 int SupermarketApp::userMenu() const {
-    ConsoleUI::printHeader("用户菜单", 32);
-    std::cout << "1.显示库存信息\n";
-    std::cout << "2.查询商品\n";
-    std::cout << "3.购物车\n";
-    std::cout << "4.结算\n";
-    std::cout << "5.修改密码\n";
-    std::cout << "6.返回上级\n";
-    ConsoleUI::printSeparator(37, '-');
-    return inputNumber<int>("请选择对应数字1-6：", 1, 6);
+    const std::string roleName = currentUser_ ? currentUser_->getRoleName() : "普通顾客";
+    const std::string username = currentUser_ ? currentUser_->getUsername() : "访客";
+    ConsoleUI::printStatusBar(
+        "超市管理系统",
+        roleName,
+        username,
+        "购物车: " + std::to_string(cart_.size()) + " 项");
+    ConsoleUI::printHeader("用户菜单", 36);
+    std::cout << "1. 显示库存信息\n";
+    std::cout << "2. 查询商品\n";
+    std::cout << "3. 购物车\n";
+    std::cout << "4. 结算\n";
+    std::cout << "5. 查看历史订单\n";
+    std::cout << "6. 修改密码\n";
+    std::cout << "7. 返回上级\n";
+    ConsoleUI::printSeparator(40, '-');
+    return inputNumber<int>("请选择对应数字 1-7：", 1, 7);
 }
 
 int SupermarketApp::adminMenu() const {
-    ConsoleUI::printHeader("管理员菜单", 32);
-    std::cout << "1.建立库存信息\n";
-    std::cout << "2.显示库存信息\n";
-    std::cout << "3.查询商品\n";
-    std::cout << "4.修改商品信息\n";
-    std::cout << "5.删除商品\n";
-    std::cout << "6.销售统计\n";
-    std::cout << "7.返回上级\n";
-    ConsoleUI::printSeparator(37, '-');
-    return inputNumber<int>("请选择对应数字1-7：", 1, 7);
+    const std::size_t lowCount = inventory_.countLowStock(kLowStockThreshold);
+    ConsoleUI::printStatusBar(
+        "超市管理系统",
+        "管理员",
+        "admin",
+        "低库存预警(<" + std::to_string(kLowStockThreshold) + "): " +
+            std::to_string(lowCount) + " 种");
+    ConsoleUI::printHeader("管理员菜单", 36);
+    std::cout << "1. 建立库存信息\n";
+    std::cout << "2. 显示库存信息\n";
+    std::cout << "3. 查询商品\n";
+    std::cout << "4. 修改商品信息\n";
+    std::cout << "5. 删除商品\n";
+    std::cout << "6. 销售统计\n";
+    std::cout << "7. 订单流水与分类营收统计\n";
+    std::cout << "8. 返回上级\n";
+    ConsoleUI::printSeparator(40, '-');
+    return inputNumber<int>("请选择对应数字 1-8：", 1, 8);
 }
 
 void SupermarketApp::handleRegister() {
     std::string username = ConsoleUI::inputString("请输入用户名：");
     if (accountManager_.userExists(username)) {
-        std::cout << "用户名已存在！\n";
+        ConsoleUI::printWarning("用户名已存在！");
         return;
     }
     std::string password = ConsoleUI::inputString("请输入密码：");
     if (accountManager_.registerUser(username, password)) {
-        std::cout << "注册成功！\n";
+        ConsoleUI::printSuccess("注册成功！");
     } else {
-        std::cout << "用户名已存在！\n";
+        ConsoleUI::printWarning("用户名已存在！");
     }
 }
 
@@ -113,24 +165,33 @@ void SupermarketApp::handleUserLogin() {
     std::string password = ConsoleUI::inputString("请输入密码：");
     std::unique_ptr<User> user = accountManager_.login(username, password);
     if (!user) {
-        std::cout << "用户名或密码错误！\n";
+        ConsoleUI::printError("用户名或密码错误！");
         return;
     }
     if (user->isAdmin()) {
         accountManager_.logout();
-        std::cout << "该账号为管理员账号，请从“管理员登录”入口登录！\n";
+        ConsoleUI::printWarning("该账号为管理员账号，请从“管理员登录”入口登录！");
         return;
     }
     currentUser_ = std::move(user);
-    std::cout << "登录成功！欢迎 " << currentUser_->getUsername() << "！\n";
+    ConsoleUI::printSuccess("登录成功！欢迎 " + currentUser_->getUsername() + "！");
     currentUser_->showRoleBanner();
-    cart_.load(currentUser_->getUsername());
+    try {
+        cart_.load(currentUser_->getUsername());
+    } catch (const SupermarketException& e) {
+        ConsoleUI::printWarning(std::string("读取购物车时出现异常，已重置为空购物车：") + e.what());
+        cart_.clear();
+    }
     ConsoleUI::loading();
     ConsoleUI::clear();
 
     runUserSession();
 
-    cart_.save();
+    try {
+        cart_.save();
+    } catch (const SupermarketException& e) {
+        ConsoleUI::printError(std::string("保存购物车失败：") + e.what());
+    }
     cart_.clear();
     accountManager_.logout();
     currentUser_.reset();
@@ -139,10 +200,10 @@ void SupermarketApp::handleUserLogin() {
 void SupermarketApp::handleAdminLogin() {
     std::string password = ConsoleUI::inputString("请输入管理员密码：");
     if (password != "admin") {
-        std::cout << "密码错误！\n";
+        ConsoleUI::printError("密码错误！");
         return;
     }
-    std::cout << "管理员登录成功！\n";
+    ConsoleUI::printSuccess("管理员登录成功！");
     ConsoleUI::loading();
     ConsoleUI::clear();
 
@@ -162,8 +223,10 @@ void SupermarketApp::runUserSession() {
             } else if (choice == 4) {
                 checkout();
             } else if (choice == 5) {
-                handleChangePassword();
+                viewOrderHistory();
             } else if (choice == 6) {
+                handleChangePassword();
+            } else if (choice == 7) {
                 char confirm = ConsoleUI::inputChar("确认返回上级吗？(y/n)：");
                 if (confirm == 'y' || confirm == 'Y') {
                     ConsoleUI::clear();
@@ -174,16 +237,53 @@ void SupermarketApp::runUserSession() {
             if (std::cin.eof()) {
                 return;
             }
-            std::cout << "操作失败：" << e.what() << "\n";
+            ConsoleUI::printError(std::string("操作失败：") + e.what());
         }
     }
 }
 
-void SupermarketApp::runAdminSession() {
-    std::size_t lowStock = inventory_.countLowStock(10);
-    if (lowStock > 0) {
-        std::cout << "[库存预警] 当前有 " << lowStock << " 种商品库存低于 10 件，请及时补货！\n";
+void SupermarketApp::showLowStockAlert() const {
+    std::vector<const Product*> lowStockItems = inventory_.getLowStockProducts(kLowStockThreshold);
+    if (lowStockItems.empty()) {
+        ConsoleUI::printSuccess("当前所有商品库存充足（均 >= " +
+                                std::to_string(kLowStockThreshold) + " 件）。");
+        return;
     }
+
+    ConsoleUI::printWarning("库存预警：当前共有 " + std::to_string(lowStockItems.size()) +
+                            " 种商品库存低于 " + std::to_string(kLowStockThreshold) +
+                            " 件，请及时补货！");
+
+    std::vector<TableColumn> columns = {
+        {"货号", 6, Align::Right},
+        {"商品名称", 16, Align::Left},
+        {"类别", 10, Align::Center},
+        {"当前库存", 10, Align::Right},
+        {"售价(元)", 10, Align::Right}
+    };
+    std::vector<std::vector<std::string>> rows;
+    rows.reserve(lowStockItems.size());
+    for (const Product* p : lowStockItems) {
+        if (p == nullptr) {
+            continue;
+        }
+        std::string stockText = std::to_string(p->getStock());
+        std::string coloredStock = (p->getStock() <= 0)
+            ? ConsoleUI::errorText(stockText)
+            : ConsoleUI::warningText(stockText);
+        rows.push_back({
+            std::to_string(p->getId()),
+            p->getName(),
+            p->getCategory(),
+            coloredStock,
+            formatDecimal(p->getSellPrice())
+        });
+    }
+    ConsoleUI::printTable(columns, rows);
+}
+
+void SupermarketApp::runAdminSession() {
+    showLowStockAlert();
     while (true) {
         try {
             int choice = adminMenu();
@@ -200,6 +300,8 @@ void SupermarketApp::runAdminSession() {
             } else if (choice == 6) {
                 inventory_.showSalesReport();
             } else if (choice == 7) {
+                orderManager_.printRevenueReport();
+            } else if (choice == 8) {
                 ConsoleUI::clear();
                 return;
             }
@@ -207,7 +309,7 @@ void SupermarketApp::runAdminSession() {
             if (std::cin.eof()) {
                 return;
             }
-            std::cout << "操作失败：" << e.what() << "\n";
+            ConsoleUI::printError(std::string("操作失败：") + e.what());
         }
     }
 }
@@ -215,14 +317,22 @@ void SupermarketApp::runAdminSession() {
 void SupermarketApp::runCartMenu() {
     while (true) {
         try {
-            ConsoleUI::printHeader("购物车", 30);
-            std::cout << "1.购物\n";
-            std::cout << "2.查看当前购物车\n";
-            std::cout << "3.删除商品\n";
-            std::cout << "4.修改数量\n";
-            std::cout << "5.清空购物车\n";
-            std::cout << "6.退出购物车\n";
-            int choice = ConsoleUI::inputInt("请选择对应数字1-6：", 1, 6);
+            const std::string roleName = currentUser_ ? currentUser_->getRoleName() : "普通顾客";
+            const std::string username = currentUser_ ? currentUser_->getUsername() : "访客";
+            ConsoleUI::printStatusBar(
+                "超市管理系统",
+                roleName,
+                username,
+                "购物车商品: " + std::to_string(cart_.size()) + " 项");
+            ConsoleUI::printHeader("购物车", 36);
+            std::cout << "1. 购物\n";
+            std::cout << "2. 查看当前购物车\n";
+            std::cout << "3. 删除商品\n";
+            std::cout << "4. 修改数量\n";
+            std::cout << "5. 清空购物车\n";
+            std::cout << "6. 退出购物车\n";
+            ConsoleUI::printSeparator(40, '-');
+            int choice = inputNumber<int>("请选择对应数字 1-6：", 1, 6);
             if (choice == 1) {
                 addToCart();
             } else if (choice == 2) {
@@ -240,25 +350,25 @@ void SupermarketApp::runCartMenu() {
             if (std::cin.eof()) {
                 return;
             }
-            std::cout << "操作失败：" << e.what() << "\n";
+            ConsoleUI::printError(std::string("操作失败：") + e.what());
         }
     }
 }
 
 void SupermarketApp::addToCart() {
     if (inventory_.empty()) {
-        std::cout << "当前暂无可购买商品！\n";
+        ConsoleUI::printWarning("当前暂无可购买商品！");
         return;
     }
     inventory_.showUserProducts(false);
     int productId = ConsoleUI::inputInt("请输入要购买的商品货号：");
     const Product* product = inventory_.findById(productId);
     if (product == nullptr) {
-        std::cout << "未找到该商品！\n";
+        ConsoleUI::printWarning("未找到该商品！");
         return;
     }
     if (product->getStock() <= 0) {
-        std::cout << "该商品已售罄！\n";
+        ConsoleUI::printWarning("该商品已售罄！");
         return;
     }
     int quantity = ConsoleUI::inputInt("请输入购买数量：", 1, product->getStock());
@@ -268,12 +378,12 @@ void SupermarketApp::addToCart() {
                   quantity,
                   product->getStock());
     cart_.save();
-    std::cout << "已加入购物车！\n";
+    ConsoleUI::printSuccess("已加入购物车！");
 }
 
 void SupermarketApp::removeFromCart() {
     if (cart_.isEmpty()) {
-        std::cout << "购物车为空！\n";
+        ConsoleUI::printWarning("购物车为空！");
         return;
     }
     cart_.display("购物车");
@@ -281,12 +391,12 @@ void SupermarketApp::removeFromCart() {
         "请输入要删除的商品序号：", 1, static_cast<int>(cart_.size()));
     cart_.removeItemByIndex(static_cast<std::size_t>(index));
     cart_.save();
-    std::cout << "已从购物车删除！\n";
+    ConsoleUI::printSuccess("已从购物车删除！");
 }
 
 void SupermarketApp::updateCartQuantity() {
     if (cart_.isEmpty()) {
-        std::cout << "购物车为空！\n";
+        ConsoleUI::printWarning("购物车为空！");
         return;
     }
     cart_.display("购物车");
@@ -298,54 +408,81 @@ void SupermarketApp::updateCartQuantity() {
     int newQuantity = ConsoleUI::inputInt("请输入新的数量：");
     cart_.updateQuantityByIndex(static_cast<std::size_t>(index), newQuantity, availableStock);
     cart_.save();
-    std::cout << "数量已修改！\n";
+    ConsoleUI::printSuccess("数量已修改！");
 }
 
 void SupermarketApp::clearCart() {
     if (cart_.isEmpty()) {
-        std::cout << "购物车为空！\n";
+        ConsoleUI::printWarning("购物车为空！");
         return;
     }
     char confirm = ConsoleUI::inputChar("确认清空购物车？(y/n)：");
     if (confirm == 'y' || confirm == 'Y') {
         cart_.clear();
         cart_.save();
-        std::cout << "购物车已清空！\n";
+        ConsoleUI::printSuccess("购物车已清空！");
     } else {
-        std::cout << "已取消清空。\n";
+        ConsoleUI::printWarning("已取消清空。");
     }
 }
 
 void SupermarketApp::checkout() {
     if (cart_.isEmpty()) {
-        std::cout << "购物车为空，无法结算！\n";
+        ConsoleUI::printWarning("购物车为空，无法结算！");
         return;
     }
+    if (inventory_.empty()) {
+        ConsoleUI::printError("当前库存为空，无法完成结算！");
+        return;
+    }
+
     double rawTotal = 0.0;
+    std::vector<OrderItem> orderItems;
+    orderItems.reserve(cart_.size());
+
     for (const auto& item : cart_.getItems()) {
         const Product* product = inventory_.findById(item.getProductId());
-        if (product == nullptr || item.getQuantity() > product->getStock()) {
-            std::cout << "购物车中有商品库存不足，无法结算！\n";
+        if (product == nullptr) {
+            ConsoleUI::printError("商品 [" + item.getProductName() + "] 已下架，无法结算，请先移出购物车！");
             return;
         }
-        rawTotal += product->calcSalePrice(item.getQuantity());
+        if (item.getQuantity() > product->getStock()) {
+            ConsoleUI::printError("商品 [" + product->getName() + "] 库存不足（剩余 " +
+                                  std::to_string(product->getStock()) + " 件），无法结算！");
+            return;
+        }
+        double lineTotal = product->calcSalePrice(item.getQuantity());
+        rawTotal += lineTotal;
+
+        OrderItem orderItem;
+        orderItem.productId = product->getId();
+        orderItem.productName = product->getName();
+        orderItem.category = product->getCategory();
+        orderItem.unitPrice = product->getSellPrice();
+        orderItem.quantity = item.getQuantity();
+        orderItem.lineTotal = lineTotal;
+        orderItems.push_back(std::move(orderItem));
     }
 
     cart_.display("结算清单");
-    double discountRate = currentUser_ ? currentUser_->getDiscountRate() : 1.0;
-    double payable = rawTotal * discountRate;
+    const double originalTotal = cart_.getTotalAmount();
+    const double discountRate = currentUser_ ? currentUser_->getDiscountRate() : 1.0;
+    const double payable = rawTotal * discountRate;
     std::cout << std::fixed << std::setprecision(2);
-    if (rawTotal < cart_.getTotalAmount() - 1e-6) {
-        std::cout << "商品活动优惠后小计：" << rawTotal << " 元\n";
+    if (rawTotal < originalTotal - 1e-6) {
+        std::cout << ConsoleUI::highlightText("商品活动优惠后小计：" + formatDecimal(rawTotal) + " 元")
+                  << "\n";
     }
     if (discountRate < 1.0 && currentUser_) {
-        std::cout << "会员身份 [" << currentUser_->getRoleName() << "] 享 "
-                  << static_cast<int>(discountRate * 100 + 0.5) << "% 折扣\n";
+        std::cout << ConsoleUI::highlightText(
+                         "会员身份 [" + currentUser_->getRoleName() + "] 享 " +
+                         std::to_string(static_cast<int>(discountRate * 100 + 0.5)) + "% 折扣")
+                  << "\n";
     }
-    std::cout << "应付金额：" << payable << " 元\n";
-    double pay = inputNumber<double>("请输入实付金额：");
-    if (pay < payable) {
-        std::cout << "金额不足，交易取消，购物车保留。\n";
+    std::cout << ConsoleUI::titleText("应付金额：" + formatDecimal(payable) + " 元") << "\n";
+    double pay = inputNumber<double>("请输入实付金额：", 0.0, 1e9);
+    if (pay + 1e-6 < payable) {
+        ConsoleUI::printWarning("金额不足，交易取消，购物车保留。");
         return;
     }
 
@@ -353,22 +490,46 @@ void SupermarketApp::checkout() {
         inventory_.purchaseProduct(item.getProductId(), item.getQuantity());
     }
 
+    const std::string buyerName = currentUser_ ? currentUser_->getUsername() : "guest";
     if (currentUser_) {
         std::string prevRole = currentUser_->getRoleCode();
-        currentUser_ = accountManager_.recordPurchase(currentUser_->getUsername(), payable);
+        currentUser_ = accountManager_.recordPurchase(buyerName, payable);
         if (currentUser_ && prevRole != "VIP" && currentUser_->getRoleCode() == "VIP") {
-            std::cout << "恭喜您累计消费达到升级条件，已自动升级为："
-                      << currentUser_->getRoleName() << "！\n";
+            ConsoleUI::printSuccess("恭喜您累计消费达到升级条件，已自动升级为：" +
+                                    currentUser_->getRoleName() + "！");
         }
     }
 
+    Order order = orderManager_.createOrder(buyerName, std::move(orderItems), originalTotal, payable);
+    order.printReceipt();
+
     std::cout << std::fixed << std::setprecision(2)
               << "找零：" << (pay - payable) << " 元\n";
-    std::cout << "结算成功，感谢您的光临！\n";
+    ConsoleUI::printSuccess("结算成功，感谢您的光临！");
 
     cart_.clear();
     cart_.save();
     inventory_.save();
+}
+
+void SupermarketApp::viewOrderHistory() const {
+    if (!currentUser_) {
+        ConsoleUI::printWarning("请先登录后查看历史订单。");
+        return;
+    }
+    std::vector<Order> orders = orderManager_.getOrdersByUser(currentUser_->getUsername());
+    if (orders.empty()) {
+        ConsoleUI::printWarning("您暂无历史订单记录。");
+        return;
+    }
+
+    PagedView<Order> pager(std::move(orders), 3);
+    pager.runInteractive(
+        [](const Order& order, std::size_t index) {
+            std::cout << ConsoleUI::titleText("[订单 #" + std::to_string(index) + "]") << "\n";
+            order.printReceipt();
+        },
+        "历史订单记录 (" + currentUser_->getUsername() + ")");
 }
 
 void SupermarketApp::handleChangePassword() {
@@ -376,9 +537,9 @@ void SupermarketApp::handleChangePassword() {
     std::string newPassword = ConsoleUI::inputString("请输入新密码：");
     std::string confirmPassword = ConsoleUI::inputString("请再次输入新密码：");
     if (accountManager_.changePassword(oldPassword, newPassword, confirmPassword)) {
-        std::cout << "密码修改成功！\n";
+        ConsoleUI::printSuccess("密码修改成功！");
     } else {
-        std::cout << "原密码错误！\n";
+        ConsoleUI::printError("原密码错误！");
     }
 }
 
