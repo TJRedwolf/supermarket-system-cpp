@@ -269,52 +269,54 @@ std::vector<const Product*> Inventory::collectPointers() const {
 void Inventory::printTable(const std::vector<const Product*>& items,
                            bool showCost,
                            bool showSold) const {
-    std::string border = "+------+--------------+--------+";
+    std::vector<TableColumn> columns;
+    columns.push_back({"货号", 4, Align::Right});
+    columns.push_back({"品名", 12, Align::Left});
+    columns.push_back({"类别", 6, Align::Center});
     if (showCost) {
-        border += "----------+";
+        columns.push_back({"进价", 8, Align::Right});
     }
-    border += "----------+--------+";
+    columns.push_back({"售价", 8, Align::Right});
+    columns.push_back({"库存", 6, Align::Right});
     if (showSold) {
-        border += "--------+";
+        columns.push_back({"已售", 6, Align::Right});
     }
-    border += "------------------------------+";
+    columns.push_back({"特性/优惠", 28, Align::Left});
 
-    std::cout << border << '\n';
-    std::cout << "| 货号 | ";
-    ConsoleUI::printText("品名", 12);
-    std::cout << " | ";
-    ConsoleUI::printText("类别", 6);
-    if (showCost) {
-        std::cout << " | 进价    ";
-    }
-    std::cout << " | 售价     | 库存   |";
-    if (showSold) {
-        std::cout << " 已售   |";
-    }
-    std::cout << ' ';
-    ConsoleUI::printText("特性/优惠", 28);
-    std::cout << " |\n" << border << '\n';
-
-    std::cout << std::fixed << std::setprecision(2);
+    std::vector<std::vector<std::string>> rows;
+    rows.reserve(items.size());
     for (const Product* item : items) {
-        std::cout << "| " << std::left << std::setw(4) << item->getId() << " | ";
-        ConsoleUI::printText(item->getName(), 12);
-        std::cout << " | ";
-        ConsoleUI::printText(item->getCategory(), 6);
+        std::vector<std::string> row;
+        row.push_back(std::to_string(item->getId()));
+        row.push_back(item->getName());
+        row.push_back(item->getCategory());
+
         if (showCost) {
-            std::cout << " | " << std::left << std::setw(8) << item->getCostPrice();
+            std::ostringstream ossCost;
+            ossCost << std::fixed << std::setprecision(2) << item->getCostPrice();
+            row.push_back(ossCost.str());
         }
-        std::cout << " | " << std::left << std::setw(8) << item->getSellPrice()
-                  << " | " << std::left << std::setw(6) << item->getStock() << " |";
+
+        std::ostringstream ossPrice;
+        ossPrice << std::fixed << std::setprecision(2) << item->getSellPrice();
+        row.push_back(ossPrice.str());
+
+        std::string stockStr = std::to_string(item->getStock());
+        if (item->getStock() == 0) {
+            stockStr = ConsoleUI::errorText(stockStr);
+        } else if (item->getStock() < 15) {
+            stockStr = ConsoleUI::warningText(stockStr);
+        }
+        row.push_back(stockStr);
+
         if (showSold) {
-            std::cout << ' ' << std::left << std::setw(6) << item->getSold() << " |";
+            row.push_back(std::to_string(item->getSold()));
         }
-        std::cout << ' ';
-        ConsoleUI::printText(item->getExtraInfo(), 28);
-        std::cout << " |\n";
+        row.push_back(item->getExtraInfo());
+        rows.push_back(std::move(row));
     }
-    std::cout << border << '\n';
-    std::cout << std::right;
+
+    ConsoleUI::printTable(columns, rows);
 }
 
 void Inventory::interactiveAdd() {
@@ -519,18 +521,30 @@ void Inventory::showSalesReport() const {
     const double stockValue = getTotalStockValue();
     const double salesMoney = getTotalSalesRevenue();
     const double profit = getTotalProfit();
-    const std::size_t lowStockCount = countLowStock(10);
+    const std::size_t lowStockCount = countLowStock(15);
 
-    std::cout << "\n========== 销售统计 ==========\n";
+    std::cout << '\n' << ConsoleUI::titleText("========== 销售统计 ==========") << '\n';
     printTable(collectPointers(), true, true);
 
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "库存总成本：" << stockCost << " 元\n";
     std::cout << "库存总价值：" << stockValue << " 元\n";
-    std::cout << "已实现销售额：" << salesMoney << " 元\n";
-    std::cout << "已实现利润：" << profit << " 元\n";
+    std::cout << "已实现销售额：" << ConsoleUI::successText(
+        [&]() {
+            std::ostringstream oss;
+            oss << std::fixed << std::setprecision(2) << salesMoney << " 元";
+            return oss.str();
+        }()) << '\n';
+    std::cout << "已实现利润：" << ConsoleUI::successText(
+        [&]() {
+            std::ostringstream oss;
+            oss << std::fixed << std::setprecision(2) << profit << " 元";
+            return oss.str();
+        }()) << '\n';
     if (lowStockCount > 0) {
-        std::cout << "低库存预警(<10件)：" << lowStockCount << " 种商品\n";
+        std::cout << ConsoleUI::warningText(
+            "低库存预警(<15件)：" + std::to_string(lowStockCount) + " 种商品，请及时补货！")
+                  << '\n';
     }
 }
 

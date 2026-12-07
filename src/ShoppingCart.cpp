@@ -232,30 +232,41 @@ const CartItem& ShoppingCart::getItemAt(std::size_t oneBasedIndex) const {
 
 void ShoppingCart::display(const std::string& title) const {
     if (items_.empty()) {
-        std::cout << "购物车为空！\n";
+        ConsoleUI::printWarning("购物车为空！");
         return;
     }
 
-    std::cout << "\n========== " << title << " ==========\n";
-    std::cout << "+------+------+--------------+----------+--------+----------+\n";
-    std::cout << "| 序号 | 货号 | ";
-    ConsoleUI::printText("品名", 12);
-    std::cout << " | 单价     | 数量   | 小计     |\n";
-    std::cout << "+------+------+--------------+----------+--------+----------+\n";
+    auto formatMoney = [](double value) {
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(2) << value;
+        return oss.str();
+    };
 
+    std::cout << '\n' << ConsoleUI::titleText("========== " + title + " ==========") << '\n';
+    const std::vector<TableColumn> columns = {
+        {"序号", 6, Align::Right},
+        {"货号", 6, Align::Right},
+        {"品名", 14, Align::Left},
+        {"单价", 10, Align::Right},
+        {"数量", 8, Align::Right},
+        {"小计", 10, Align::Right}
+    };
+
+    std::vector<std::vector<std::string>> rows;
+    rows.reserve(items_.size());
     std::size_t index = 1;
-    std::cout << std::fixed << std::setprecision(2);
     for (const auto& item : items_) {
-        std::cout << "| " << std::left << std::setw(4) << index << " | "
-                  << std::setw(4) << item.getProductId() << " | ";
-        ConsoleUI::printText(item.getProductName(), 12);
-        std::cout << " | " << std::setw(8) << item.getUnitPrice()
-                  << " | " << std::setw(6) << item.getQuantity()
-                  << " | " << std::setw(8) << item.getSubtotal() << " |\n";
+        rows.push_back({
+            std::to_string(index),
+            std::to_string(item.getProductId()),
+            item.getProductName(),
+            formatMoney(item.getUnitPrice()),
+            std::to_string(item.getQuantity()),
+            ConsoleUI::successText(formatMoney(item.getSubtotal()))
+        });
         ++index;
     }
-    std::cout << "+------+------+--------------+----------+--------+----------+\n";
-    std::cout << std::defaultfloat;
+    ConsoleUI::printTable(columns, rows);
 }
 
 std::list<CartItem>::iterator ShoppingCart::findByProductId(int productId) {
