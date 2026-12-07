@@ -2,6 +2,7 @@
 #include "ConsoleUI.h"
 #include "Exceptions.h"
 #include "ProductTypes.h"
+#include "Templates.h"
 
 #include <algorithm>
 #include <fstream>
@@ -24,11 +25,18 @@ void Inventory::load() {
     }
 
     std::string line;
+    std::size_t lineNumber = 0;
     while (std::getline(fin, line)) {
+        ++lineNumber;
         if (ConsoleUI::trim(line).empty()) {
             continue;
         }
-        products_.push_back(createProductFromLine(line));
+        try {
+            products_.push_back(createProductFromLine(line));
+        } catch (const SupermarketException& e) {
+            ConsoleUI::printWarning("库存文件第 " + std::to_string(lineNumber) +
+                                    " 行格式异常，已跳过：" + e.what());
+        }
     }
 }
 
@@ -129,13 +137,9 @@ std::size_t Inventory::countLowStock(int threshold) const {
 }
 
 std::vector<const Product*> Inventory::getLowStockProducts(int threshold) const {
-    std::vector<const Product*> low;
-    for (const auto& product : products_) {
-        if (product->getStock() < threshold) {
-            low.push_back(product.get());
-        }
-    }
-    return low;
+    return filterItems(collectPointers(), [threshold](const Product* p) {
+        return p != nullptr && p->getStock() < threshold;
+    });
 }
 
 double Inventory::getTotalStockCost() const {
@@ -168,7 +172,13 @@ double Inventory::getTotalProfit() const {
 }
 
 int Inventory::nextId() const noexcept {
-    return static_cast<int>(products_.size()) + 1;
+    int maxId = 0;
+    for (const auto& product : products_) {
+        if (product && product->getId() > maxId) {
+            maxId = product->getId();
+        }
+    }
+    return maxId + 1;
 }
 
 void Inventory::addProduct(std::unique_ptr<Product> product) {
@@ -187,7 +197,6 @@ bool Inventory::removeProductById(int id) {
         return false;
     }
     products_.erase(it);
-    resetIds();
     return true;
 }
 
@@ -253,12 +262,6 @@ SortMode Inventory::chooseSortMode() const {
     std::cout << "5.按库存升序\n";
     int choice = ConsoleUI::inputInt("请选择对应数字1-5：", 1, 5);
     return static_cast<SortMode>(choice);
-}
-
-void Inventory::resetIds() {
-    for (std::size_t i = 0; i < products_.size(); ++i) {
-        products_[i]->setId(static_cast<int>(i) + 1);
-    }
 }
 
 std::vector<const Product*> Inventory::collectPointers() const {
@@ -448,6 +451,7 @@ void Inventory::interactiveModify() {
     std::cout << "3.修改库存\n";
     std::cout << "4.修改品名\n";
     std::cout << "5.补货\n";
+    std::cout << "6.修改分类扩展属性（" << item->getCategory() << "）\n";
     int choice = ConsoleUI::inputInt("请选择要修改的内容：");
 
     if (choice == 1) {
@@ -489,6 +493,28 @@ void Inventory::interactiveModify() {
             return;
         }
         item->restock(addNum);
+    } else if (choice == 6) {
+        if (auto* food = dynamic_cast<FoodProduct*>(item)) {
+            int shelfLife = ConsoleUI::inputInt("请输入新的保质期（天）：", 1, 3650);
+            char nearCh = ConsoleUI::inputChar("是否设为临期8折商品？(y/n)：");
+            food->setShelfLifeDays(shelfLife);
+            food->setNearExpiry(nearCh == 'y' || nearCh == 'Y');
+        } else if (auto* bev = dynamic_cast<BeverageProduct*>(item)) {
+            int shelfLife = ConsoleUI::inputInt("请输入新的保质期（天）：", 1, 3650);
+            int volume = ConsoleUI::inputInt("请输入新的容量（ml）：", 1, 50000);
+            bev->setShelfLifeDays(shelfLife);
+            bev->setVolumeMl(volume);
+        } else if (auto* daily = dynamic_cast<DailyProduct*>(item)) {
+            std::string spec = ConsoleUI::inputString("请输入新的规格/材质（不含空格）：");
+            if (spec.find(' ') != std::string::npos) {
+                std::cout << "规格/材质不能包含空格！\n";
+                return;
+            }
+            daily->setSpec(spec);
+        } else {
+            std::cout << "当前商品无可扩展的分类属性！\n";
+            return;
+        }
     } else {
         std::cout << "选择无效！\n";
         return;
