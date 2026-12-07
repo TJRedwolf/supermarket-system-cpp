@@ -213,9 +213,12 @@ std::vector<CategoryRevenueStat> OrderManager::getCategoryRevenueStats() const {
 
     double totalLineRevenue = 0.0;
     for (const auto& order : orders_) {
-        // 按原价占比将订单级 VIP 折扣分摊到各商品品类营收中
-        const double orig = order.getOriginalTotal();
-        const double ratio = (orig > 0.0) ? (order.getFinalTotal() / orig) : 1.0;
+        // 按商品活动折后小计占比将订单级 VIP 折扣分摊到各商品品类，避免重复乘以商品级折扣
+        double orderLineTotalSum = 0.0;
+        for (const auto& item : order.getItems()) {
+            orderLineTotalSum += item.lineTotal;
+        }
+        const double ratio = (orderLineTotalSum > 0.0) ? (order.getFinalTotal() / orderLineTotalSum) : 1.0;
         for (const auto& item : order.getItems()) {
             const double effectiveRev = item.lineTotal * ratio;
             const std::string cat = item.category.empty() ? "其他" : item.category;

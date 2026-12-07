@@ -528,31 +528,45 @@ void SupermarketApp::checkout() {
         return;
     }
 
-    // 事务执行阶段：记录已扣减库存并在后续持久化失败时自动调用 restoreStock() 回滚
+    // 事务执行阶段：记录已扣减库存并备份购物车，优先落盘关键库存；任意步骤失败时回滚库存与内存购物车
     std::vector<std::pair<int, int>> deducted;
     deducted.reserve(cart_.size());
+    const std::list<CartItem> cartBackup = cart_.getItems();
     const std::string buyerName = currentUser_ ? currentUser_->getUsername() : "guest";
     std::unique_ptr<User> updatedUser;
     Order order;
+    bool inventorySaved = false;
 
     try {
         for (const auto& item : cart_.getItems()) {
             inventory_.purchaseProduct(item.getProductId(), item.getQuantity());
             deducted.emplace_back(item.getProductId(), item.getQuantity());
         }
+        inventory_.save();
+        inventorySaved = true;
 
         if (currentUser_) {
             updatedUser = accountManager_.recordPurchase(buyerName, payable);
         }
 
         order = orderManager_.createOrder(buyerName, std::move(orderItems), originalTotal, payable);
-        inventory_.save();
         cart_.clear();
         cart_.save();
     } catch (...) {
         for (const auto& entry : deducted) {
             if (Product* p = inventory_.findById(entry.first)) {
                 p->restoreStock(entry.second);
+            }
+        }
+        if (inventorySaved) {
+            try {
+                inventory_.save();
+            } catch (...) {
+            }
+        }
+        if (cart_.isEmpty() && !cartBackup.empty()) {
+            for (const auto& item : cartBackup) {
+                cart_ += item;
             }
         }
         throw;

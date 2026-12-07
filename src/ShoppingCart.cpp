@@ -32,13 +32,24 @@ void ShoppingCart::load(const std::string& username) {
         return;
     }
 
-    std::string fileUser;
-    int productId = 0;
-    std::string productName;
-    double price = 0.0;
-    int quantity = 0;
-
-    while (ifs >> fileUser >> productId >> productName >> price >> quantity) {
+    std::string line;
+    std::size_t lineNumber = 0;
+    while (std::getline(ifs, line)) {
+        ++lineNumber;
+        if (ConsoleUI::trim(line).empty()) {
+            continue;
+        }
+        std::istringstream iss(line);
+        std::string fileUser;
+        int productId = 0;
+        std::string productName;
+        double price = 0.0;
+        int quantity = 0;
+        if (!(iss >> fileUser >> productId >> productName >> price >> quantity)) {
+            ConsoleUI::printWarning("购物车文件第 " + std::to_string(lineNumber) +
+                                    " 行格式异常，已跳过。");
+            continue;
+        }
         if (fileUser != ownerUsername_ || quantity <= 0) {
             continue;
         }
@@ -68,8 +79,20 @@ void ShoppingCart::save() const {
     std::vector<RawCartRecord> otherRecords;
     std::ifstream ifs(filePath_);
     if (ifs.is_open()) {
-        RawCartRecord rec{};
-        while (ifs >> rec.user >> rec.id >> rec.name >> rec.price >> rec.quantity) {
+        std::string line;
+        std::size_t lineNumber = 0;
+        while (std::getline(ifs, line)) {
+            ++lineNumber;
+            if (ConsoleUI::trim(line).empty()) {
+                continue;
+            }
+            std::istringstream iss(line);
+            RawCartRecord rec{};
+            if (!(iss >> rec.user >> rec.id >> rec.name >> rec.price >> rec.quantity)) {
+                ConsoleUI::printWarning("购物车文件第 " + std::to_string(lineNumber) +
+                                        " 行格式异常，已跳过。");
+                continue;
+            }
             if (rec.user != ownerUsername_) {
                 otherRecords.push_back(std::move(rec));
             }
