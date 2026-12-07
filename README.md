@@ -93,6 +93,10 @@ make clean && make
 
 # 直接运行（等价于 ./build/supermarket）
 make run
+
+# 编译 ASan + UBSan 内存检查版本 / 运行隔离冒烟测试
+make asan
+make test
 ```
 
 如需关闭终端 ANSI 颜色输出，可设置环境变量：
@@ -107,7 +111,7 @@ NO_COLOR=1 ./build/supermarket
 
 ### 6.1 默认测试账号
 
-- **管理员入口**（主菜单 `3. 管理员登录`）：默认管理员密码为 **`admin`**。
+- **管理员入口**（主菜单 `3. 管理员登录`）：默认管理员账号为 **`admin`**，默认密码为 **`admin`**（直接回车账号默认为 `admin`，支持登录后修改密码）。
 - **普通顾客账号**（主菜单 `2. 用户登录`，来自 `users.txt`）：
   - `user1` / `123456`
   - `user2` / `123456`
