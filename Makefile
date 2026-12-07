@@ -1,14 +1,13 @@
 CXX      := g++
 CXXFLAGS := -std=c++17 -Wall -Wextra -MMD -MP -Iinclude
 
-# 跨平台环境检测：区分 Linux/macOS、Windows(MSYS2/Git Bash) 与 Windows(CMD/PowerShell)
+# 跨平台环境检测：区分 Linux/macOS、Windows(MSYS2) 与 Windows 原生(CMD/PowerShell)
 ifeq ($(OS),Windows_NT)
 	EXE := .exe
 	ifneq ($(MSYSTEM),)
 		IS_WIN_CMD := 0
-	else ifneq ($(findstring sh,$(notdir $(SHELL))),)
-		IS_WIN_CMD := 0
 	else
+		SHELL := cmd.exe
 		IS_WIN_CMD := 1
 	endif
 else

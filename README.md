@@ -19,8 +19,9 @@ make asan         # 编译 ASan + UBSan 内存与未定义行为检查版本（L
 ```
 
 ```powershell
-# Windows 原生 CMD / PowerShell + MinGW
-mingw32-make clean && mingw32-make
+# Windows 原生 CMD / PowerShell + MinGW（PowerShell 5.1 请分行执行，勿用 &&）
+mingw32-make clean
+mingw32-make
 mingw32-make run
 mingw32-make test
 ```
@@ -35,8 +36,9 @@ g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp -o supermarket && ./supermarket
 ```
 
 ```powershell
-# Windows (CMD / PowerShell + MinGW)
-g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp -o supermarket.exe && .\supermarket.exe
+# Windows (CMD / PowerShell + MinGW，PowerShell 5.1 请分行执行)
+g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp -o supermarket.exe
+.\supermarket.exe
 ```
 
 ### 1.3 终端显示与跨平台说明
