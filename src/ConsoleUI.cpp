@@ -45,15 +45,13 @@ void ConsoleUI::pause(const std::string& prompt) {
     std::getline(std::cin, dummy);
 }
 
-void ConsoleUI::sleepMs(unsigned int ms) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-}
-
 void ConsoleUI::loading(const std::string& label, int dots, unsigned int intervalMs) {
     std::cout << label << std::flush;
     for (int i = 0; i < dots; ++i) {
         std::cout << '.' << std::flush;
-        sleepMs(intervalMs);
+        if (intervalMs > 0) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(intervalMs));
+        }
     }
     std::cout << '\n';
 }
@@ -82,8 +80,6 @@ std::string ConsoleUI::ansiCode(ConsoleColor color) {
         case ConsoleColor::Green:    return "\033[32m";
         case ConsoleColor::Yellow:   return "\033[33m";
         case ConsoleColor::Red:      return "\033[31m";
-        case ConsoleColor::Blue:     return "\033[34m";
-        case ConsoleColor::Magenta:  return "\033[35m";
         case ConsoleColor::Dim:      return "\033[2m";
         case ConsoleColor::BoldCyan: return "\033[1;36m";
         case ConsoleColor::Reverse:  return "\033[7m";
@@ -187,46 +183,21 @@ int ConsoleUI::displayWidth(const std::string& text) {
     return width;
 }
 
-std::string ConsoleUI::padRight(const std::string& text, int width, char fill) {
-    int used = displayWidth(text);
-    if (used >= width) {
-        return text;
-    }
-    return text + std::string(static_cast<std::size_t>(width - used), fill);
-}
-
-std::string ConsoleUI::padLeft(const std::string& text, int width, char fill) {
-    int used = displayWidth(text);
-    if (used >= width) {
-        return text;
-    }
-    return std::string(static_cast<std::size_t>(width - used), fill) + text;
-}
-
-std::string ConsoleUI::padCenter(const std::string& text, int width, char fill) {
-    int used = displayWidth(text);
-    if (used >= width) {
-        return text;
-    }
-    int totalPad = width - used;
-    int leftPad = totalPad / 2;
-    int rightPad = totalPad - leftPad;
-    return std::string(static_cast<std::size_t>(leftPad), fill) +
-           text +
-           std::string(static_cast<std::size_t>(rightPad), fill);
-}
-
 std::string ConsoleUI::alignText(const std::string& text, int width, Align align, char fill) {
-    switch (align) {
-        case Align::Right:  return padLeft(text, width, fill);
-        case Align::Center: return padCenter(text, width, fill);
-        case Align::Left:
-        default:            return padRight(text, width, fill);
+    int used = displayWidth(text);
+    if (used >= width) {
+        return text;
     }
-}
-
-void ConsoleUI::printText(const std::string& text, int width) {
-    std::cout << padRight(text, width);
+    int gap = width - used;
+    if (align == Align::Right) {
+        return std::string(static_cast<std::size_t>(gap), fill) + text;
+    }
+    if (align == Align::Center) {
+        int left = gap / 2;
+        return std::string(static_cast<std::size_t>(left), fill) + text +
+               std::string(static_cast<std::size_t>(gap - left), fill);
+    }
+    return text + std::string(static_cast<std::size_t>(gap), fill);
 }
 
 void ConsoleUI::printSeparator(int width, char ch) {
@@ -335,7 +306,7 @@ void ConsoleUI::printStatusBar(const std::string& systemName,
 
     std::cout << colorize("┌" + borderLine + "┐", ConsoleColor::Cyan, useColor) << '\n';
     std::cout << colorize("│", ConsoleColor::Cyan, useColor) << ' '
-              << padRight(content, innerWidth - 2) << ' '
+              << alignText(content, innerWidth - 2, Align::Left) << ' '
               << colorize("│", ConsoleColor::Cyan, useColor) << '\n';
     std::cout << colorize("└" + borderLine + "┘", ConsoleColor::Cyan, useColor) << '\n';
 }

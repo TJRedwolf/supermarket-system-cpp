@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <iostream>
 #include <iterator>
-#include <limits>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -17,77 +16,45 @@
 namespace supermarket {
 
 /**
- * @brief 泛型安全数值输入函数模板：从标准输入读取 T 类型数值并校验闭区间 [minVal, maxVal]。
- *
- * 约束条件：T 必须为算术类型且不能为 bool（编译期 static_assert 校验）。
- * 依托 ConsoleUI 实现输入错误提示重试，遇到 EOF 或无效区间抛出 InvalidInputException。
+ * @brief 泛型安全数值输入函数模板：读取 T 类型数值并校验闭区间 [minVal, maxVal]。
  */
 template <typename T>
 T inputNumber(const std::string& prompt, T minVal, T maxVal) {
     static_assert(std::is_arithmetic_v<T> && !std::is_same_v<T, bool>,
                   "inputNumber<T> requires a numeric (non-bool) type");
-
     if (minVal > maxVal) {
         throw InvalidInputException("无效的数值范围: 最小值大于最大值");
     }
-
-    if constexpr (std::is_integral_v<T>) {
-        if constexpr (std::is_same_v<T, int>) {
-            return ConsoleUI::inputInt(prompt, minVal, maxVal);
-        } else {
-            while (true) {
-                std::string raw = ConsoleUI::inputString(prompt, false);
-                try {
-                    std::string s = ConsoleUI::trim(raw);
-                    std::size_t pos = 0;
-                    if constexpr (std::is_signed_v<T>) {
-                        long long val = std::stoll(s, &pos, 10);
-                        if (pos == s.size() &&
-                            val >= static_cast<long long>(minVal) &&
-                            val <= static_cast<long long>(maxVal)) {
-                            return static_cast<T>(val);
-                        }
-                    } else {
-                        if (!s.empty() && s[0] == '-') {
-                            throw InvalidInputException("无符号整数不能为负数");
-                        }
-                        unsigned long long val = std::stoull(s, &pos, 10);
-                        if (pos == s.size() &&
-                            val >= static_cast<unsigned long long>(minVal) &&
-                            val <= static_cast<unsigned long long>(maxVal)) {
-                            return static_cast<T>(val);
-                        }
+    if constexpr (std::is_same_v<T, int>) {
+        return ConsoleUI::inputInt(prompt, minVal, maxVal);
+    } else if constexpr (std::is_integral_v<T>) {
+        while (true) {
+            std::string s = ConsoleUI::trim(ConsoleUI::inputString(prompt, false));
+            try {
+                std::size_t pos = 0;
+                if constexpr (std::is_signed_v<T>) {
+                    long long val = std::stoll(s, &pos, 10);
+                    if (pos == s.size() && val >= static_cast<long long>(minVal) &&
+                        val <= static_cast<long long>(maxVal)) {
+                        return static_cast<T>(val);
                     }
-                } catch (const std::exception&) {
-                    // 解析失败或越界则继续循环提示重试
+                } else {
+                    if (!s.empty() && s[0] == '-') {
+                        throw InvalidInputException("无符号整数不能为负数");
+                    }
+                    unsigned long long val = std::stoull(s, &pos, 10);
+                    if (pos == s.size() && val >= static_cast<unsigned long long>(minVal) &&
+                        val <= static_cast<unsigned long long>(maxVal)) {
+                        return static_cast<T>(val);
+                    }
                 }
-                std::cout << "输入无效或超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。\n";
+            } catch (const std::exception&) {
             }
+            std::cout << "输入无效或超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。\n";
         }
     } else {
-        double val = ConsoleUI::inputDouble(prompt,
-                                            static_cast<double>(minVal),
-                                            static_cast<double>(maxVal));
-        return static_cast<T>(val);
-    }
-}
-
-/**
- * @brief 泛型安全数值输入函数模板重载（无显式上下界约束）。
- */
-template <typename T>
-T inputNumber(const std::string& prompt) {
-    static_assert(std::is_arithmetic_v<T> && !std::is_same_v<T, bool>,
-                  "inputNumber<T> requires a numeric (non-bool) type");
-
-    if constexpr (std::is_same_v<T, int>) {
-        return ConsoleUI::inputInt(prompt);
-    } else if constexpr (std::is_same_v<T, double>) {
-        return ConsoleUI::inputDouble(prompt);
-    } else {
-        return inputNumber<T>(prompt,
-                              std::numeric_limits<T>::lowest(),
-                              std::numeric_limits<T>::max());
+        return static_cast<T>(ConsoleUI::inputDouble(
+            prompt, static_cast<double>(minVal), static_cast<double>(maxVal)));
     }
 }
 
@@ -103,9 +70,7 @@ std::vector<T> filterItems(const std::vector<T>& items, Pred pred) {
 }
 
 /**
- * @brief 通用分页视图类模板，可供商品列表、购物车、历史订单等模块复用。
- *
- * 非空时页码从 1 开始计数（空集合时 currentPage/totalPages 均为 0）。
+ * @brief 通用分页视图类模板，供商品列表与历史订单等模块复用。
  */
 template <typename T>
 class PagedView {
@@ -119,101 +84,36 @@ public:
         }
     }
 
-    void setItems(std::vector<T> items) {
-        items_ = std::move(items);
-        currentPage_ = items_.empty() ? 0 : 1;
-    }
-
-    void setPageSize(std::size_t pageSize) {
-        if (pageSize == 0) {
-            throw InvalidInputException("每页显示条数必须大于 0");
-        }
-        pageSize_ = pageSize;
-        if (items_.empty()) {
-            currentPage_ = 0;
-        } else if (currentPage_ == 0) {
-            currentPage_ = 1;
-        } else {
-            std::size_t maxPage = totalPages();
-            if (currentPage_ > maxPage) {
-                currentPage_ = maxPage;
-            }
-        }
-    }
-
-    std::size_t getPageSize() const noexcept { return pageSize_; }
     std::size_t totalItems() const noexcept { return items_.size(); }
-    bool empty() const noexcept { return items_.empty(); }
-
-    std::size_t totalPages() const noexcept {
-        if (items_.empty()) {
-            return 0;
-        }
-        return (items_.size() + pageSize_ - 1) / pageSize_;
-    }
-
     std::size_t currentPage() const noexcept { return currentPage_; }
-
-    bool hasPrev() const noexcept { return currentPage_ > 1; }
-    bool hasNext() const noexcept { return currentPage_ > 0 && currentPage_ < totalPages(); }
+    std::size_t totalPages() const noexcept {
+        return items_.empty() ? 0 : (items_.size() + pageSize_ - 1) / pageSize_;
+    }
 
     bool prevPage() noexcept {
-        if (!hasPrev()) {
-            return false;
-        }
+        if (currentPage_ <= 1) return false;
         --currentPage_;
         return true;
     }
 
     bool nextPage() noexcept {
-        if (!hasNext()) {
-            return false;
-        }
+        if (currentPage_ == 0 || currentPage_ >= totalPages()) return false;
         ++currentPage_;
         return true;
     }
 
     bool goToPage(std::size_t page) noexcept {
-        if (page == 0 || page > totalPages()) {
-            return false;
-        }
+        if (page == 0 || page > totalPages()) return false;
         currentPage_ = page;
         return true;
     }
 
-    std::pair<std::size_t, std::size_t> currentRange() const noexcept {
-        if (items_.empty() || currentPage_ == 0) {
-            return {0, 0};
-        }
+    std::vector<T> currentPageItems() const {
+        if (items_.empty() || currentPage_ == 0) return {};
         std::size_t start = (currentPage_ - 1) * pageSize_;
         std::size_t end = std::min(start + pageSize_, items_.size());
-        return {start, end};
-    }
-
-    std::vector<T> currentPageItems() const {
-        auto [start, end] = currentRange();
-        if (start >= end) {
-            return {};
-        }
         return std::vector<T>(items_.begin() + static_cast<std::ptrdiff_t>(start),
                               items_.begin() + static_cast<std::ptrdiff_t>(end));
-    }
-
-    /**
-     * @brief 使用回调 itemRenderer(const T& item, std::size_t oneBasedIndex) 渲染当前页。
-     */
-    template <typename ItemRenderer>
-    void render(ItemRenderer&& itemRenderer) const {
-        if (items_.empty()) {
-            std::cout << "(暂无数据)\n";
-            return;
-        }
-        auto [start, end] = currentRange();
-        for (std::size_t i = start; i < end; ++i) {
-            itemRenderer(items_[i], i + 1);
-        }
-        std::cout << "--- 第 " << currentPage_ << " / " << totalPages()
-                  << " 页 (共 " << items_.size() << " 条) ---\n";
     }
 
     /**
@@ -221,32 +121,28 @@ public:
      */
     template <typename ItemRenderer>
     void runInteractive(ItemRenderer&& itemRenderer, const std::string& title = "") {
-        if (!title.empty()) {
-            ConsoleUI::printHeader(title);
-        }
+        if (!title.empty()) ConsoleUI::printHeader(title);
         if (items_.empty()) {
             std::cout << "(暂无数据)\n";
             return;
         }
         while (true) {
-            render(itemRenderer);
-            if (totalPages() <= 1) {
-                break;
+            std::size_t idx = (currentPage_ - 1) * pageSize_ + 1;
+            for (const auto& item : currentPageItems()) {
+                itemRenderer(item, idx++);
             }
+            std::cout << "--- 第 " << currentPage_ << " / " << totalPages()
+                      << " 页 (共 " << items_.size() << " 条) ---\n";
+            if (totalPages() <= 1) break;
+
             std::cout << "[n]下一页  [p]上一页  [g]跳转页码  [q]退出分页\n";
             char cmd = ConsoleUI::inputChar("请选择分页操作：", false);
             if (cmd == 'n' || cmd == 'N') {
-                if (!nextPage()) {
-                    std::cout << "已经是最后一页。\n";
-                }
+                if (!nextPage()) std::cout << "已经是最后一页。\n";
             } else if (cmd == 'p' || cmd == 'P') {
-                if (!prevPage()) {
-                    std::cout << "已经是第一页。\n";
-                }
+                if (!prevPage()) std::cout << "已经是第一页。\n";
             } else if (cmd == 'g' || cmd == 'G') {
-                std::size_t target = inputNumber<std::size_t>(
-                    "请输入目标页码：", 1, totalPages());
-                goToPage(target);
+                goToPage(inputNumber<std::size_t>("请输入目标页码：", 1, totalPages()));
             } else if (cmd == 'q' || cmd == 'Q' || cmd == '0') {
                 break;
             } else {

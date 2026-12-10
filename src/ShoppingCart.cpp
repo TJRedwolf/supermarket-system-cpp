@@ -191,12 +191,6 @@ ShoppingCart& ShoppingCart::operator-=(int productId) {
     return *this;
 }
 
-bool ShoppingCart::removeItemByProductId(int productId) {
-    const std::size_t before = items_.size();
-    *this -= productId;
-    return items_.size() < before;
-}
-
 void ShoppingCart::removeItemByIndex(std::size_t oneBasedIndex) {
     auto it = findByIndex(oneBasedIndex);
     items_.erase(it);
@@ -213,23 +207,6 @@ void ShoppingCart::updateQuantityByIndex(std::size_t oneBasedIndex,
     }
     auto it = findByIndex(oneBasedIndex);
     it->setQuantity(newQuantity);
-}
-
-bool ShoppingCart::updateQuantityByProductId(int productId,
-                                             int newQuantity,
-                                             int availableStock) {
-    if (newQuantity <= 0) {
-        throw InvalidInputException("购买数量必须大于 0！");
-    }
-    if (availableStock >= 0 && newQuantity > availableStock) {
-        throw InsufficientStockException("购买数量超过当前库存！");
-    }
-    auto it = findByProductId(productId);
-    if (it == items_.end()) {
-        return false;
-    }
-    it->setQuantity(newQuantity);
-    return true;
 }
 
 bool ShoppingCart::syncItemInfo(int productId,
@@ -258,11 +235,6 @@ void ShoppingCart::clear() {
 int ShoppingCart::getItemQuantity(int productId) const {
     auto it = findByProductId(productId);
     return it == items_.end() ? 0 : it->getQuantity();
-}
-
-int ShoppingCart::getTotalQuantity() const {
-    return std::accumulate(items_.begin(), items_.end(), 0,
-        [](int acc, const CartItem& item) { return acc + item.getQuantity(); });
 }
 
 double ShoppingCart::getTotalAmount() const {

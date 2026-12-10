@@ -66,10 +66,7 @@ public:
     std::unique_ptr<User> recordPurchase(const std::string& username, double amount);
 
     bool isLoggedIn() const { return !currentUsername_.empty(); }
-    const std::string& getCurrentUsername() const { return currentUsername_; }
     bool userExists(const std::string& username) const;
-    std::size_t getUserCount() const { return users_.size(); }
-    const User* findUser(const std::string& username) const;
 
 private:
     static void validateCredential(const std::string& value, const std::string& fieldName);

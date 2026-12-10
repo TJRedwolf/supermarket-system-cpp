@@ -161,11 +161,6 @@ bool AccountManager::userExists(const std::string& username) const {
     return findUserIndex(username) < users_.size();
 }
 
-const User* AccountManager::findUser(const std::string& username) const {
-    const std::size_t idx = findUserIndex(username);
-    return idx < users_.size() ? users_[idx].get() : nullptr;
-}
-
 std::size_t AccountManager::findUserIndex(const std::string& username) const {
     for (std::size_t i = 0; i < users_.size(); ++i) {
         if (users_[i]->getUsername() == username) {

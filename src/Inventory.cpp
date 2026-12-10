@@ -55,7 +55,7 @@ void Inventory::save() const {
     }
 }
 
-Product* Inventory::findById(int id) {
+Product* Inventory::findProduct(int id) {
     // 使用 std::find_if 按货号线性查找多态商品指针
     auto it = std::find_if(products_.begin(), products_.end(),
                            [id](const std::unique_ptr<Product>& p) {
@@ -64,30 +64,12 @@ Product* Inventory::findById(int id) {
     return it != products_.end() ? it->get() : nullptr;
 }
 
-const Product* Inventory::findById(int id) const {
+const Product* Inventory::findProduct(int id) const {
     auto it = std::find_if(products_.begin(), products_.end(),
                            [id](const std::unique_ptr<Product>& p) {
                                return p->getId() == id;
                            });
     return it != products_.end() ? it->get() : nullptr;
-}
-
-std::vector<const Product*> Inventory::findByName(const std::string& name) const {
-    std::vector<const Product*> matches;
-    for (const auto& product : products_) {
-        if (product->getName() == name) {
-            matches.push_back(product.get());
-        }
-    }
-    return matches;
-}
-
-Product* Inventory::findProduct(int id) {
-    return findById(id);
-}
-
-const Product* Inventory::findProduct(int id) const {
-    return findById(id);
 }
 
 std::vector<const Product*> Inventory::findProduct(const std::string& keyword) const {
@@ -182,13 +164,6 @@ int Inventory::nextId() const noexcept {
     return maxId + 1;
 }
 
-void Inventory::addProduct(std::unique_ptr<Product> product) {
-    if (!product) {
-        throw InvalidInputException("不能添加空商品对象。");
-    }
-    products_.push_back(std::move(product));
-}
-
 bool Inventory::removeProductById(int id) {
     auto it = std::find_if(products_.begin(), products_.end(),
                            [id](const std::unique_ptr<Product>& p) {
@@ -201,17 +176,8 @@ bool Inventory::removeProductById(int id) {
     return true;
 }
 
-void Inventory::sort(SortMode mode) {
-    // 使用 std::sort + 共享比较器 compareByMode 支持 5 种排序维度
-    std::sort(products_.begin(), products_.end(),
-              [mode](const std::unique_ptr<Product>& a,
-                     const std::unique_ptr<Product>& b) {
-                  return compareByMode(a.get(), b.get(), mode);
-              });
-}
-
 double Inventory::purchaseProduct(int id, int quantity) {
-    Product* product = findById(id);
+    Product* product = findProduct(id);
     if (product == nullptr) {
         throw InvalidInputException("商品货号不存在: " + std::to_string(id));
     }
@@ -437,25 +403,23 @@ void Inventory::displayPagedProducts(const std::vector<const Product*>& items,
     }
 }
 
-void Inventory::showAdminProducts(bool askSort) {
+void Inventory::showAdminProducts(bool askSort) const {
     if (warnIfEmpty()) {
         return;
     }
     if (askSort) {
-        SortMode mode = chooseSortMode();
-        displayPagedProducts(sortedPointers(mode), true, "库存商品列表");
+        displayPagedProducts(sortedPointers(chooseSortMode()), true, "库存商品列表");
         return;
     }
     printTable(collectPointers(), true, false);
 }
 
-void Inventory::showUserProducts(bool askSort) {
+void Inventory::showUserProducts(bool askSort) const {
     if (warnIfEmpty()) {
         return;
     }
     if (askSort) {
-        SortMode mode = chooseSortMode();
-        displayPagedProducts(sortedPointers(mode), false, "在售商品列表");
+        displayPagedProducts(sortedPointers(chooseSortMode()), false, "在售商品列表");
         return;
     }
     printTable(collectPointers(), false, false);
@@ -493,20 +457,12 @@ void Inventory::interactiveQuery(bool showCost) const {
     }
 }
 
-void Inventory::interactiveQueryAdmin() const {
-    interactiveQuery(true);
-}
-
-void Inventory::interactiveQueryUser() const {
-    interactiveQuery(false);
-}
-
 void Inventory::interactiveModify() {
     if (warnIfEmpty()) {
         return;
     }
     int id = ConsoleUI::inputInt("请输入要修改的商品货号：");
-    Product* item = findById(id);
+    Product* item = findProduct(id);
     if (item == nullptr) {
         std::cout << "货号不存在！\n";
         return;
@@ -594,7 +550,7 @@ void Inventory::interactiveDelete() {
     }
     showAdminProducts(false);
     int id = ConsoleUI::inputInt("请输入要删除的商品货号：");
-    const Product* item = findById(id);
+    const Product* item = findProduct(id);
     if (item == nullptr) {
         std::cout << "货号不存在！\n";
         return;

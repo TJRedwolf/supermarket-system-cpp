@@ -134,21 +134,6 @@ void OrderManager::load() {
     }
 }
 
-void OrderManager::save() const {
-    std::ofstream ofs(filePath_, std::ios::trunc);
-    if (!ofs.is_open()) {
-        throw FileIOException("无法打开订单文件进行写入: " + filePath_);
-    }
-
-    for (const auto& order : orders_) {
-        writeOrderBlock(ofs, order);
-    }
-
-    if (!ofs.good()) {
-        throw FileIOException("写入订单文件失败: " + filePath_);
-    }
-}
-
 Order OrderManager::createOrder(const std::string& username,
                                 std::vector<OrderItem> items,
                                 double originalTotal,
@@ -165,11 +150,6 @@ Order OrderManager::createOrder(const std::string& username,
 
     Order order(generateOrderId(), currentTimestamp(), username,
                 std::move(items), originalTotal, finalTotal);
-    appendOrder(order);
-    return order;
-}
-
-void OrderManager::appendOrder(const Order& order) {
     std::ofstream ofs(filePath_, std::ios::app);
     if (!ofs.is_open()) {
         throw FileIOException("无法打开订单文件进行追加写入: " + filePath_);
@@ -179,6 +159,7 @@ void OrderManager::appendOrder(const Order& order) {
         throw FileIOException("追加写入订单文件失败: " + filePath_);
     }
     orders_.push_back(order);
+    return order;
 }
 
 std::vector<Order> OrderManager::getOrdersByUser(const std::string& username) const {
@@ -191,11 +172,6 @@ std::vector<Order> OrderManager::getOrdersByUser(const std::string& username) co
 double OrderManager::getTotalRevenue() const {
     return std::accumulate(orders_.begin(), orders_.end(), 0.0,
         [](double acc, const Order& o) { return acc + o.getFinalTotal(); });
-}
-
-double OrderManager::getTotalOriginalRevenue() const {
-    return std::accumulate(orders_.begin(), orders_.end(), 0.0,
-        [](double acc, const Order& o) { return acc + o.getOriginalTotal(); });
 }
 
 double OrderManager::getTotalSaved() const {
@@ -241,39 +217,6 @@ std::vector<CategoryRevenueStat> OrderManager::getCategoryRevenueStats() const {
             return a.revenue > b.revenue;
         });
     return stats;
-}
-
-void OrderManager::printUserOrderHistory(const std::string& username) const {
-    const auto userOrders = getOrdersByUser(username);
-    if (userOrders.empty()) {
-        ConsoleUI::printWarning("暂无历史订单记录。");
-        return;
-    }
-
-    std::cout << '\n' << ConsoleUI::titleText("========== 历史订单 (" + username + ") ==========") << '\n';
-    const std::vector<TableColumn> columns = {
-        {"订单编号", 18, Align::Left},
-        {"下单时间", 20, Align::Center},
-        {"件数", 6, Align::Right},
-        {"原价(元)", 10, Align::Right},
-        {"优惠(元)", 10, Align::Right},
-        {"实付(元)", 10, Align::Right}
-    };
-
-    std::vector<std::vector<std::string>> rows;
-    rows.reserve(userOrders.size());
-    for (const auto& order : userOrders) {
-        rows.push_back({
-            order.getOrderId(),
-            order.getTimestamp(),
-            std::to_string(order.getTotalQuantity()),
-            ConsoleUI::formatMoney(order.getOriginalTotal()),
-            ConsoleUI::warningText(ConsoleUI::formatMoney(order.getSavedAmount())),
-            ConsoleUI::successText(ConsoleUI::formatMoney(order.getFinalTotal()))
-        });
-    }
-    ConsoleUI::printTable(columns, rows);
-    std::cout << "共 " << ConsoleUI::highlightText(std::to_string(userOrders.size())) << " 笔订单。\n";
 }
 
 void OrderManager::printRevenueReport() const {

@@ -219,25 +219,22 @@ void SupermarketApp::handleAdminLogin() {
 void SupermarketApp::runUserSession() {
     while (true) {
         try {
-            int choice = userMenu();
-            if (choice == 1) {
-                inventory_.showUserProducts(true);
-            } else if (choice == 2) {
-                inventory_.interactiveQueryUser();
-            } else if (choice == 3) {
-                runCartMenu();
-            } else if (choice == 4) {
-                checkout();
-            } else if (choice == 5) {
-                viewOrderHistory();
-            } else if (choice == 6) {
-                handleChangePassword();
-            } else if (choice == 7) {
-                char confirm = ConsoleUI::inputChar("确认返回上级吗？(y/n)：");
-                if (confirm == 'y' || confirm == 'Y') {
-                    ConsoleUI::clear();
-                    return;
+            switch (userMenu()) {
+                case 1: inventory_.showUserProducts(true); break;
+                case 2: inventory_.interactiveQuery(false); break;
+                case 3: runCartMenu(); break;
+                case 4: checkout(); break;
+                case 5: viewOrderHistory(); break;
+                case 6: handleChangePassword(); break;
+                case 7: {
+                    char confirm = ConsoleUI::inputChar("确认返回上级吗？(y/n)：");
+                    if (confirm == 'y' || confirm == 'Y') {
+                        ConsoleUI::clear();
+                        return;
+                    }
+                    break;
                 }
+                default: break;
             }
         } catch (const SupermarketException& e) {
             if (std::cin.eof()) {
@@ -295,29 +292,17 @@ void SupermarketApp::runAdminSession() {
     showLowStockAlert();
     while (true) {
         try {
-            int choice = adminMenu();
-            if (choice == 1) {
-                inventory_.interactiveAdd();
-                inventory_.save();
-            } else if (choice == 2) {
-                inventory_.showAdminProducts(true);
-            } else if (choice == 3) {
-                inventory_.interactiveQueryAdmin();
-            } else if (choice == 4) {
-                inventory_.interactiveModify();
-                inventory_.save();
-            } else if (choice == 5) {
-                inventory_.interactiveDelete();
-                inventory_.save();
-            } else if (choice == 6) {
-                inventory_.showSalesReport();
-            } else if (choice == 7) {
-                orderManager_.printRevenueReport();
-            } else if (choice == 8) {
-                handleChangePassword();
-            } else if (choice == 9) {
-                ConsoleUI::clear();
-                return;
+            switch (adminMenu()) {
+                case 1: inventory_.interactiveAdd(); inventory_.save(); break;
+                case 2: inventory_.showAdminProducts(true); break;
+                case 3: inventory_.interactiveQuery(true); break;
+                case 4: inventory_.interactiveModify(); inventory_.save(); break;
+                case 5: inventory_.interactiveDelete(); inventory_.save(); break;
+                case 6: inventory_.showSalesReport(); break;
+                case 7: orderManager_.printRevenueReport(); break;
+                case 8: handleChangePassword(); break;
+                case 9: ConsoleUI::clear(); return;
+                default: break;
             }
         } catch (const SupermarketException& e) {
             if (std::cin.eof()) {
@@ -346,19 +331,14 @@ void SupermarketApp::runCartMenu() {
             std::cout << "5. 清空购物车\n";
             std::cout << "6. 退出购物车\n";
             ConsoleUI::printSeparator(40, '-');
-            int choice = inputNumber<int>("请选择对应数字 1-6：", 1, 6);
-            if (choice == 1) {
-                addToCart();
-            } else if (choice == 2) {
-                cart_.display("购物车");
-            } else if (choice == 3) {
-                removeFromCart();
-            } else if (choice == 4) {
-                updateCartQuantity();
-            } else if (choice == 5) {
-                clearCart();
-            } else if (choice == 6) {
-                return;
+            switch (inputNumber<int>("请选择对应数字 1-6：", 1, 6)) {
+                case 1: addToCart(); break;
+                case 2: cart_.display("购物车"); break;
+                case 3: removeFromCart(); break;
+                case 4: updateCartQuantity(); break;
+                case 5: clearCart(); break;
+                case 6: return;
+                default: break;
             }
         } catch (const SupermarketException& e) {
             if (std::cin.eof()) {
@@ -376,7 +356,7 @@ void SupermarketApp::addToCart() {
     }
     inventory_.showUserProducts(false);
     int productId = ConsoleUI::inputInt("请输入要购买的商品货号：");
-    const Product* product = inventory_.findById(productId);
+    const Product* product = inventory_.findProduct(productId);
     if (product == nullptr) {
         ConsoleUI::printWarning("未找到该商品！");
         return;
@@ -423,7 +403,7 @@ void SupermarketApp::updateCartQuantity() {
     int index = ConsoleUI::inputInt(
         "请输入要修改的商品序号：", 1, static_cast<int>(cart_.size()));
     const CartItem& item = cart_.getItemAt(static_cast<std::size_t>(index));
-    const Product* product = inventory_.findById(item.getProductId());
+    const Product* product = inventory_.findProduct(item.getProductId());
     if (product == nullptr) {
         ConsoleUI::printWarning("该商品已下架，请先从购物车删除！");
         return;
@@ -470,7 +450,7 @@ void SupermarketApp::checkout() {
     orderItems.reserve(cart_.size());
 
     for (const auto& item : cart_.getItems()) {
-        const Product* product = inventory_.findById(item.getProductId());
+        const Product* product = inventory_.findProduct(item.getProductId());
         if (product == nullptr) {
             ConsoleUI::printError("商品 [" + item.getProductName() + "] 已下架，无法结算，请先移出购物车！");
             return;
@@ -546,7 +526,7 @@ void SupermarketApp::checkout() {
         cart_.save();
     } catch (...) {
         for (const auto& entry : deducted) {
-            if (Product* p = inventory_.findById(entry.first)) {
+            if (Product* p = inventory_.findProduct(entry.first)) {
                 p->restoreStock(entry.second);
             }
         }
