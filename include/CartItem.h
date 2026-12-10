@@ -8,21 +8,12 @@
 
 namespace supermarket {
 
-/**
- * @brief 购物车条目类：封装单个商品编号、名称、单价、数量及运算符重载（== / <<）
- */
+/// 购物车条目类：封装单条商品信息及 == / != / << 运算符重载
 class CartItem {
 public:
     CartItem() = default;
-
-    CartItem(int productId,
-             std::string productName,
-             double unitPrice,
-             int quantity)
-        : productId_(productId),
-          productName_(std::move(productName)),
-          unitPrice_(unitPrice),
-          quantity_(quantity) {}
+    CartItem(int productId, std::string productName, double unitPrice, int quantity)
+        : productId_(productId), productName_(std::move(productName)), unitPrice_(unitPrice), quantity_(quantity) {}
 
     int getProductId() const { return productId_; }
     const std::string& getProductName() const { return productName_; }
@@ -33,25 +24,16 @@ public:
     void setUnitPrice(double price) { unitPrice_ = price; }
     void setQuantity(int quantity) { quantity_ = quantity; }
     void addQuantity(int delta) { quantity_ += delta; }
-
     double getSubtotal() const { return unitPrice_ * static_cast<double>(quantity_); }
 
-    bool operator==(const CartItem& other) const {
-        return productId_ == other.productId_;
-    }
-
-    bool operator!=(const CartItem& other) const {
-        return !(*this == other);
-    }
+    bool operator==(const CartItem& other) const { return productId_ == other.productId_; }
+    bool operator!=(const CartItem& other) const { return !(*this == other); }
 
     friend std::ostream& operator<<(std::ostream& os, const CartItem& item) {
         const auto oldFlags = os.flags();
         const auto oldPrec = os.precision();
-        os << std::fixed << std::setprecision(2)
-           << "[货号:" << item.productId_ << "] " << item.productName_
-           << " x " << item.quantity_
-           << " (单价: " << item.unitPrice_
-           << ", 小计: " << item.getSubtotal() << ")";
+        os << std::fixed << std::setprecision(2) << "[货号:" << item.productId_ << "] " << item.productName_
+           << " x " << item.quantity_ << " (单价: " << item.unitPrice_ << ", 小计: " << item.getSubtotal() << ")";
         os.flags(oldFlags);
         os.precision(oldPrec);
         return os;

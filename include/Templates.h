@@ -15,16 +15,12 @@
 
 namespace supermarket {
 
-/**
- * @brief 泛型安全数值输入函数模板：读取 T 类型数值并校验闭区间 [minVal, maxVal]。
- */
+/// 泛型安全数值输入函数模板：读取 T 类型数值并校验闭区间 [minVal, maxVal]
 template <typename T>
 T inputNumber(const std::string& prompt, T minVal, T maxVal) {
     static_assert(std::is_arithmetic_v<T> && !std::is_same_v<T, bool>,
                   "inputNumber<T> requires a numeric (non-bool) type");
-    if (minVal > maxVal) {
-        throw InvalidInputException("无效的数值范围: 最小值大于最大值");
-    }
+    if (minVal > maxVal) throw InvalidInputException("无效的数值范围: 最小值大于最大值");
     if constexpr (std::is_same_v<T, int>) {
         return ConsoleUI::inputInt(prompt, minVal, maxVal);
     } else if constexpr (std::is_integral_v<T>) {
@@ -35,18 +31,12 @@ T inputNumber(const std::string& prompt, T minVal, T maxVal) {
                 if constexpr (std::is_signed_v<T>) {
                     long long val = std::stoll(s, &pos, 10);
                     if (pos == s.size() && val >= static_cast<long long>(minVal) &&
-                        val <= static_cast<long long>(maxVal)) {
-                        return static_cast<T>(val);
-                    }
+                        val <= static_cast<long long>(maxVal)) return static_cast<T>(val);
                 } else {
-                    if (!s.empty() && s[0] == '-') {
-                        throw InvalidInputException("无符号整数不能为负数");
-                    }
+                    if (!s.empty() && s[0] == '-') throw InvalidInputException("无符号整数不能为负数");
                     unsigned long long val = std::stoull(s, &pos, 10);
                     if (pos == s.size() && val >= static_cast<unsigned long long>(minVal) &&
-                        val <= static_cast<unsigned long long>(maxVal)) {
-                        return static_cast<T>(val);
-                    }
+                        val <= static_cast<unsigned long long>(maxVal)) return static_cast<T>(val);
                 }
             } catch (const std::exception&) {
             }
@@ -58,9 +48,7 @@ T inputNumber(const std::string& prompt, T minVal, T maxVal) {
     }
 }
 
-/**
- * @brief 泛型条件过滤函数模板：返回满足谓词 pred(item) 的元素副本集合。
- */
+/// 泛型条件过滤函数模板：返回满足谓词 pred(item) 的元素副本集合
 template <typename T, typename Pred>
 std::vector<T> filterItems(const std::vector<T>& items, Pred pred) {
     std::vector<T> result;
@@ -69,9 +57,7 @@ std::vector<T> filterItems(const std::vector<T>& items, Pred pred) {
     return result;
 }
 
-/**
- * @brief 通用分页视图类模板，供商品列表与历史订单等模块复用。
- */
+/// 通用分页视图类模板（供商品列表与历史订单等模块复用）
 template <typename T>
 class PagedView {
 public:
@@ -79,9 +65,7 @@ public:
         : items_(std::move(items)),
           pageSize_(pageSize == 0 ? 1 : pageSize),
           currentPage_(items_.empty() ? 0 : 1) {
-        if (pageSize == 0) {
-            throw InvalidInputException("每页显示条数必须大于 0");
-        }
+        if (pageSize == 0) throw InvalidInputException("每页显示条数必须大于 0");
     }
 
     std::size_t totalItems() const noexcept { return items_.size(); }
@@ -116,9 +100,6 @@ public:
                               items_.begin() + static_cast<std::ptrdiff_t>(end));
     }
 
-    /**
-     * @brief 交互式分页循环，支持下一页(n)、上一页(p)、跳转页码(g)与退出(q)。
-     */
     template <typename ItemRenderer>
     void runInteractive(ItemRenderer&& itemRenderer, const std::string& title = "") {
         if (!title.empty()) ConsoleUI::printHeader(title);
@@ -128,13 +109,10 @@ public:
         }
         while (true) {
             std::size_t idx = (currentPage_ - 1) * pageSize_ + 1;
-            for (const auto& item : currentPageItems()) {
-                itemRenderer(item, idx++);
-            }
+            for (const auto& item : currentPageItems()) itemRenderer(item, idx++);
             std::cout << "--- 第 " << currentPage_ << " / " << totalPages()
                       << " 页 (共 " << items_.size() << " 条) ---\n";
             if (totalPages() <= 1) break;
-
             std::cout << "[n]下一页  [p]上一页  [g]跳转页码  [q]退出分页\n";
             char cmd = ConsoleUI::inputChar("请选择分页操作：", false);
             if (cmd == 'n' || cmd == 'N') {

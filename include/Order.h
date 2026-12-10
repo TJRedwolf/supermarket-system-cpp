@@ -2,15 +2,12 @@
 #define ORDER_H
 
 #include <cstddef>
-#include <map>
+#include <ostream>
 #include <string>
 #include <vector>
 
 namespace supermarket {
 
-/**
- * @brief 已完成订单中的单条商品明细快照
- */
 struct OrderItem {
     int productId = 0;
     std::string productName;
@@ -20,28 +17,18 @@ struct OrderItem {
     double lineTotal = 0.0;
 };
 
-/**
- * @brief 商品类别营收与占比统计项
- */
 struct CategoryRevenueStat {
     std::string category;
     double revenue = 0.0;
     double percentage = 0.0;
 };
 
-/**
- * @brief 订单类：封装订单号、时间戳、用户、明细及优惠前后金额，支持打印购物小票
- */
+/// 订单类：封装订单明细、原价/实付金额及购物小票打印
 class Order {
 public:
     Order() = default;
-
-    Order(std::string orderId,
-          std::string timestamp,
-          std::string username,
-          std::vector<OrderItem> items,
-          double originalTotal,
-          double finalTotal);
+    Order(std::string orderId, std::string timestamp, std::string username,
+          std::vector<OrderItem> items, double originalTotal, double finalTotal);
 
     const std::string& getOrderId() const { return orderId_; }
     const std::string& getTimestamp() const { return timestamp_; }
@@ -51,10 +38,6 @@ public:
     double getFinalTotal() const { return finalTotal_; }
     double getSavedAmount() const { return savedAmount_; }
     int getTotalQuantity() const;
-
-    /**
-     * @brief 打印格式化购物小票到标准输出
-     */
     void printReceipt() const;
 
 private:
@@ -67,20 +50,14 @@ private:
     double savedAmount_ = 0.0;
 };
 
-/**
- * @brief 订单管理器：负责订单生成、orders.txt 持久化读写、历史查询与分类营收统计
- */
+/// 订单管理器：负责 orders.txt 持久化、历史查询与分类营收统计
 class OrderManager {
 public:
     explicit OrderManager(std::string filePath = "orders.txt");
 
     void load();
-
-    Order createOrder(const std::string& username,
-                      std::vector<OrderItem> items,
-                      double originalTotal,
-                      double finalTotal);
-
+    Order createOrder(const std::string& username, std::vector<OrderItem> items,
+                      double originalTotal, double finalTotal);
     std::vector<Order> getOrdersByUser(const std::string& username) const;
     std::size_t getOrderCount() const { return orders_.size(); }
 
