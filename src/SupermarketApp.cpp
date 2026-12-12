@@ -95,8 +95,8 @@ void SupermarketApp::handleRegister() {
         return;
     }
     std::string password = ConsoleUI::inputString("请输入密码：");
-    if (accountManager_.registerUser(username, password)) ConsoleUI::printSuccess("注册成功！");
-    else ConsoleUI::printWarning("用户名已存在！");
+    accountManager_.registerUser(username, password);
+    ConsoleUI::printSuccess("注册成功！");
 }
 
 void SupermarketApp::handleUserLogin() {

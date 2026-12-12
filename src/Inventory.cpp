@@ -247,26 +247,9 @@ void Inventory::displayPagedProducts(const std::vector<const Product*>& items, b
         return;
     }
     PagedView<const Product*> pager(items, kPageSize);
-    while (true) {
-        std::cout << '\n' << ConsoleUI::titleText("=== " + title + " [第 " + std::to_string(pager.currentPage()) +
-            "/" + std::to_string(pager.totalPages()) + " 页，共 " + std::to_string(pager.totalItems()) + " 件] ===") << '\n';
-        printTable(pager.currentPageItems(), showCost, false);
-        char cmd = ConsoleUI::inputChar("操作：[n]下一页 [p]上一页 [g]跳转 [q]返回（默认 q）：", true);
-        if (cmd == '\0' || cmd == 'q' || cmd == 'Q') break;
-        if (cmd == 'n' || cmd == 'N') {
-            if (!pager.nextPage()) {
-                ConsoleUI::printWarning("已经是最后一页。");
-            }
-        } else if (cmd == 'p' || cmd == 'P') {
-            if (!pager.prevPage()) {
-                ConsoleUI::printWarning("已经是第一页。");
-            }
-        } else if (cmd == 'g' || cmd == 'G') {
-            pager.goToPage(inputNumber<std::size_t>("请输入目标页码：", 1, pager.totalPages()));
-        } else {
-            ConsoleUI::printWarning("无效指令，请输入 n / p / g / q。");
-        }
-    }
+    pager.runInteractivePages([&](const std::vector<const Product*>& pageItems) {
+        printTable(pageItems, showCost, false);
+    }, title);
 }
 
 void Inventory::showAdminProducts(bool askSort) const {

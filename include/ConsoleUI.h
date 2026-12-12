@@ -27,14 +27,13 @@ public:
     static void loading(const std::string& label = "--- 加载中", int dots = 6, unsigned int intervalMs = 75);
     static std::string formatMoney(double value);
 
-    // ANSI 彩色输出（兼容 NO_COLOR / TERM=dumb）
-    static bool isColorEnabled();
-    static std::string colorize(const std::string& text, ConsoleColor color, bool enabled = isColorEnabled());
-    static std::string titleText(const std::string& text, bool enabled = isColorEnabled());
-    static std::string successText(const std::string& text, bool enabled = isColorEnabled());
-    static std::string warningText(const std::string& text, bool enabled = isColorEnabled());
-    static std::string errorText(const std::string& text, bool enabled = isColorEnabled());
-    static std::string highlightText(const std::string& text, bool enabled = isColorEnabled());
+    // ANSI 彩色输出
+    static std::string colorize(const std::string& text, ConsoleColor color);
+    static std::string titleText(const std::string& text);
+    static std::string successText(const std::string& text);
+    static std::string warningText(const std::string& text);
+    static std::string errorText(const std::string& text);
+    static std::string highlightText(const std::string& text);
     static void printSuccess(const std::string& message);
     static void printWarning(const std::string& message);
     static void printError(const std::string& message);
@@ -45,8 +44,7 @@ public:
     static void printSeparator(int width = 40, char ch = '-');
     static void printHeader(const std::string& title, int width = 40);
     static void printTable(const std::vector<TableColumn>& columns,
-                           const std::vector<std::vector<std::string>>& rows,
-                           bool useColor = isColorEnabled());
+                           const std::vector<std::vector<std::string>>& rows);
     static void printStatusBar(const std::string& systemName, const std::string& roleName,
                                const std::string& username, const std::string& extraInfo = "", int minWidth = 64);
 

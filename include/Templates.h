@@ -2,15 +2,14 @@
 #define TEMPLATES_H
 
 #include "ConsoleUI.h"
-#include "Exceptions.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <sstream>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -19,25 +18,15 @@ namespace supermarket {
 /// 泛型安全数值输入函数模板：读取 T 类型数值并校验区间 [minVal, maxVal]
 template <typename T>
 T inputNumber(const std::string& prompt, T minVal, T maxVal) {
-    static_assert(std::is_arithmetic_v<T> && !std::is_same_v<T, bool>,
-                  "inputNumber<T> requires a numeric (non-bool) type");
-
-    if constexpr (std::is_same_v<T, int>) {
-        return ConsoleUI::inputInt(prompt, minVal, maxVal);
-    } else if constexpr (std::is_same_v<T, double>) {
-        return ConsoleUI::inputDouble(prompt, minVal, maxVal);
-    } else {
-        while (true) {
-            std::string s = ConsoleUI::trim(ConsoleUI::inputString(prompt, false));
-            std::istringstream iss(s);
-            T val{};
-            if ((std::is_signed_v<T> || s[0] != '-') &&
-                (iss >> val) && iss.eof() &&
-                val >= minVal && val <= maxVal) {
-                return val;
-            }
-            std::cout << "输入无效或超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。\n";
+    while (true) {
+        std::string s = ConsoleUI::trim(ConsoleUI::inputString(prompt, false));
+        std::istringstream iss(s);
+        T val{};
+        const bool badNegative = (!std::numeric_limits<T>::is_signed && !s.empty() && s[0] == '-');
+        if (!badNegative && (iss >> val) && iss.eof() && val >= minVal && val <= maxVal) {
+            return val;
         }
+        std::cout << "输入无效或超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。\n";
     }
 }
 
@@ -99,45 +88,55 @@ public:
                               items_.begin() + static_cast<std::ptrdiff_t>(end));
     }
 
-    template <typename ItemRenderer>
-    void runInteractive(ItemRenderer&& itemRenderer, const std::string& title = "") {
-        if (!title.empty()) {
-            ConsoleUI::printHeader(title);
-        }
+    /// 整页交互式分页循环（由调用方决定整页如何渲染，如表格）
+    template <typename PageRenderer>
+    void runInteractivePages(PageRenderer&& pageRenderer, const std::string& title = "") {
         if (items_.empty()) {
             std::cout << "(暂无数据)\n";
             return;
         }
-
         while (true) {
-            std::size_t idx = (currentPage_ - 1) * pageSize_ + 1;
-            for (const auto& item : currentPageItems()) {
-                itemRenderer(item, idx++);
+            if (!title.empty()) {
+                std::cout << '\n'
+                          << ConsoleUI::titleText("=== " + title + " [第 " +
+                                                  std::to_string(currentPage_) + "/" +
+                                                  std::to_string(totalPages()) + " 页，共 " +
+                                                  std::to_string(items_.size()) + " 条] ===")
+                          << '\n';
             }
-            std::cout << "--- 第 " << currentPage_ << " / " << totalPages()
-                      << " 页 (共 " << items_.size() << " 条) ---\n";
+            pageRenderer(currentPageItems());
             if (totalPages() <= 1) {
                 break;
             }
-
-            std::cout << "[n]下一页  [p]上一页  [g]跳转页码  [q]退出分页\n";
-            char cmd = ConsoleUI::inputChar("请选择分页操作：", false);
+            char cmd = ConsoleUI::inputChar("操作：[n]下一页 [p]上一页 [g]跳转 [q]返回（默认 q）：", true);
+            if (cmd == '\0' || cmd == 'q' || cmd == 'Q' || cmd == '0') {
+                break;
+            }
             if (cmd == 'n' || cmd == 'N') {
                 if (!nextPage()) {
-                    std::cout << "已经是最后一页。\n";
+                    ConsoleUI::printWarning("已经是最后一页。");
                 }
             } else if (cmd == 'p' || cmd == 'P') {
                 if (!prevPage()) {
-                    std::cout << "已经是第一页。\n";
+                    ConsoleUI::printWarning("已经是第一页。");
                 }
             } else if (cmd == 'g' || cmd == 'G') {
                 goToPage(inputNumber<std::size_t>("请输入目标页码：", 1, totalPages()));
-            } else if (cmd == 'q' || cmd == 'Q' || cmd == '0') {
-                break;
             } else {
-                std::cout << "无效指令，请输入 n / p / g / q。\n";
+                ConsoleUI::printWarning("无效指令，请输入 n / p / g / q。");
             }
         }
+    }
+
+    /// 逐条交互式分页循环（复用 runInteractivePages）
+    template <typename ItemRenderer>
+    void runInteractive(ItemRenderer&& itemRenderer, const std::string& title = "") {
+        runInteractivePages([&](const std::vector<T>& pageItems) {
+            std::size_t idx = (currentPage_ - 1) * pageSize_ + 1;
+            for (const auto& item : pageItems) {
+                itemRenderer(item, idx++);
+            }
+        }, title);
     }
 
 private:

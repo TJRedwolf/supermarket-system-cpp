@@ -60,10 +60,6 @@ std::string ConsoleUI::formatMoney(double value) {
     return oss.str();
 }
 
-bool ConsoleUI::isColorEnabled() {
-    return true;
-}
-
 std::string ConsoleUI::ansiCode(ConsoleColor color) {
     switch (color) {
         case ConsoleColor::Cyan:     return "\033[36m";
@@ -77,32 +73,32 @@ std::string ConsoleUI::ansiCode(ConsoleColor color) {
     }
 }
 
-std::string ConsoleUI::colorize(const std::string& text, ConsoleColor color, bool enabled) {
-    if (!enabled || color == ConsoleColor::Default) {
+std::string ConsoleUI::colorize(const std::string& text, ConsoleColor color) {
+    if (color == ConsoleColor::Default) {
         return text;
     }
     std::string code = ansiCode(color);
     return code.empty() ? text : (code + text + "\033[0m");
 }
 
-std::string ConsoleUI::titleText(const std::string& text, bool enabled) {
-    return colorize(text, ConsoleColor::BoldCyan, enabled);
+std::string ConsoleUI::titleText(const std::string& text) {
+    return colorize(text, ConsoleColor::BoldCyan);
 }
 
-std::string ConsoleUI::successText(const std::string& text, bool enabled) {
-    return colorize(text, ConsoleColor::Green, enabled);
+std::string ConsoleUI::successText(const std::string& text) {
+    return colorize(text, ConsoleColor::Green);
 }
 
-std::string ConsoleUI::warningText(const std::string& text, bool enabled) {
-    return colorize(text, ConsoleColor::Yellow, enabled);
+std::string ConsoleUI::warningText(const std::string& text) {
+    return colorize(text, ConsoleColor::Yellow);
 }
 
-std::string ConsoleUI::errorText(const std::string& text, bool enabled) {
-    return colorize(text, ConsoleColor::Red, enabled);
+std::string ConsoleUI::errorText(const std::string& text) {
+    return colorize(text, ConsoleColor::Red);
 }
 
-std::string ConsoleUI::highlightText(const std::string& text, bool enabled) {
-    return colorize(text, ConsoleColor::Reverse, enabled);
+std::string ConsoleUI::highlightText(const std::string& text) {
+    return colorize(text, ConsoleColor::Reverse);
 }
 
 void ConsoleUI::printSuccess(const std::string& message) {
@@ -191,8 +187,7 @@ std::string ConsoleUI::repeatUtf8(const std::string& glyph, int count) {
 }
 
 void ConsoleUI::printTable(const std::vector<TableColumn>& columns,
-                           const std::vector<std::vector<std::string>>& rows,
-                           bool useColor) {
+                           const std::vector<std::vector<std::string>>& rows) {
     if (columns.empty()) {
         return;
     }
@@ -213,14 +208,14 @@ void ConsoleUI::printTable(const std::vector<TableColumn>& columns,
         for (std::size_t c = 0; c < cols; ++c) {
             line += repeatUtf8("─", widths[c] + 2) + (c + 1 < cols ? m : r);
         }
-        return colorize(line, ConsoleColor::Dim, useColor);
+        return colorize(line, ConsoleColor::Dim);
     };
-    const std::string sep = colorize("│", ConsoleColor::Dim, useColor);
+    const std::string sep = colorize("│", ConsoleColor::Dim);
 
     std::cout << makeBorder("┌", "┬", "┐") << '\n' << sep;
     for (std::size_t c = 0; c < cols; ++c) {
         std::string cell = alignText(columns[c].header, widths[c], columns[c].align);
-        std::cout << ' ' << titleText(cell, useColor) << ' ' << sep;
+        std::cout << ' ' << titleText(cell) << ' ' << sep;
     }
     std::cout << '\n' << makeBorder("├", "┼", "┤") << '\n';
 
@@ -237,21 +232,20 @@ void ConsoleUI::printTable(const std::vector<TableColumn>& columns,
 
 void ConsoleUI::printStatusBar(const std::string& systemName, const std::string& roleName,
                                const std::string& username, const std::string& extraInfo, int minWidth) {
-    const bool useColor = isColorEnabled();
-    std::string content = titleText(systemName, useColor) +
-                          " | 角色: " + highlightText(" " + roleName + " ", useColor) +
-                          " | 用户: " + successText(username.empty() ? "未登录" : username, useColor);
+    std::string content = titleText(systemName) +
+                          " | 角色: " + highlightText(" " + roleName + " ") +
+                          " | 用户: " + successText(username.empty() ? "未登录" : username);
     if (!extraInfo.empty()) {
-        content += " | " + warningText(extraInfo, useColor);
+        content += " | " + warningText(extraInfo);
     }
 
     int innerWidth = std::max(minWidth - 2, displayWidth(content) + 2);
     std::string borderLine = repeatUtf8("─", innerWidth);
-    std::cout << colorize("┌" + borderLine + "┐", ConsoleColor::Cyan, useColor) << '\n'
-              << colorize("│", ConsoleColor::Cyan, useColor) << ' '
+    std::cout << colorize("┌" + borderLine + "┐", ConsoleColor::Cyan) << '\n'
+              << colorize("│", ConsoleColor::Cyan) << ' '
               << alignText(content, innerWidth - 2, Align::Left) << ' '
-              << colorize("│", ConsoleColor::Cyan, useColor) << '\n'
-              << colorize("└" + borderLine + "┘", ConsoleColor::Cyan, useColor) << '\n';
+              << colorize("│", ConsoleColor::Cyan) << '\n'
+              << colorize("└" + borderLine + "┘", ConsoleColor::Cyan) << '\n';
 }
 
 std::string ConsoleUI::trim(const std::string& text) {

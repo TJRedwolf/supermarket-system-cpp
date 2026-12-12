@@ -13,14 +13,10 @@ User::User(std::string username, std::string password)
 std::unique_ptr<User> User::deserialize(const std::string& line) {
     std::istringstream iss(line);
     std::string username, password, roleCode;
-    if (!(iss >> username >> password)) return nullptr;
-    if (!(iss >> roleCode)) return std::make_unique<Customer>(username, password, 0.0);
-
     double totalSpent = 0.0;
     int vipLevel = 0, points = 0;
-    if (iss >> totalSpent) {
-        if (!(iss >> vipLevel)) vipLevel = 0;
-        if (!(iss >> points)) points = 0;
+    if (!(iss >> username >> password >> roleCode >> totalSpent >> vipLevel >> points)) {
+        return nullptr;
     }
 
     if (roleCode == "ADMIN") return std::make_unique<Admin>(username, password);

@@ -42,7 +42,6 @@ void AccountManager::saveUsers() const {
 bool AccountManager::registerUser(const std::string& username, const std::string& password, bool isAdmin) {
     validateCredential(username, "用户名");
     validateCredential(password, "密码");
-    loadUsers();
     if (userExists(username)) return false;
     if (isAdmin) users_.push_back(std::make_unique<Admin>(username, password));
     else users_.push_back(std::make_unique<Customer>(username, password, 0.0));
@@ -52,7 +51,6 @@ bool AccountManager::registerUser(const std::string& username, const std::string
 
 std::unique_ptr<User> AccountManager::login(const std::string& username, const std::string& password) {
     if (username.empty() || password.empty()) return nullptr;
-    loadUsers();
     for (const auto& user : users_) {
         if (user->getUsername() == username && user->getPassword() == password) {
             currentUsername_ = username;
@@ -71,7 +69,6 @@ bool AccountManager::changePassword(const std::string& oldPassword,
     if (newPassword != confirmPassword) throw InvalidInputException("两次输入的新密码不一致！");
     validateCredential(newPassword, "新密码");
 
-    loadUsers();
     const std::size_t idx = findUserIndex(currentUsername_);
     if (idx >= users_.size() || users_[idx]->getPassword() != oldPassword) return false;
     users_[idx]->setPassword(newPassword);
@@ -81,7 +78,6 @@ bool AccountManager::changePassword(const std::string& oldPassword,
 
 std::unique_ptr<User> AccountManager::recordPurchase(const std::string& username, double amount) {
     if (amount < 0.0) throw InvalidInputException("消费金额不能为负数！");
-    loadUsers();
     const std::size_t idx = findUserIndex(username);
     if (idx >= users_.size()) return nullptr;
 

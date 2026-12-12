@@ -6,22 +6,6 @@
 
 namespace supermarket {
 
-namespace {
-
-std::unique_ptr<Product> createLegacyProduct(int id, const std::string& name, double costPrice,
-                                             double sellPrice, int stock, int sold) {
-    if (name == "可乐" || name == "雪碧" || name == "矿泉水" || name == "牛奶") {
-        return std::make_unique<BeverageProduct>(id, name, costPrice, sellPrice, stock, sold, 365, 500);
-    }
-    if (name == "薯片" || name == "方便面" || name == "面包" ||
-        name == "饼干" || name == "巧克力" || name == "口香糖" || name == "香蕉") {
-        return std::make_unique<FoodProduct>(id, name, costPrice, sellPrice, stock, sold, 180, false);
-    }
-    return std::make_unique<DailyProduct>(id, name, costPrice, sellPrice, stock, sold, "标准");
-}
-
-} // namespace
-
 ConsumableProduct::ConsumableProduct(int id, const std::string& name, double costPrice,
                                      double sellPrice, int stock, int sold, int shelfLifeDays)
     : Product(id, name, costPrice, sellPrice, stock, sold) {
@@ -99,10 +83,8 @@ std::unique_ptr<Product> createProductFromLine(const std::string& line) {
     std::string name, typeCode;
     int id = 0, stock = 0, sold = 0;
     double costPrice = 0.0, sellPrice = 0.0;
-    if (!(iss >> name >> id >> costPrice >> sellPrice >> stock >> sold))
+    if (!(iss >> name >> id >> costPrice >> sellPrice >> stock >> sold >> typeCode))
         throw InvalidInputException("库存数据行格式无效: " + line);
-    if (!(iss >> typeCode))
-        return createLegacyProduct(id, name, costPrice, sellPrice, stock, sold);
 
     if (typeCode == "FOOD") {
         int shelfLife = 180, nearFlag = 0;
