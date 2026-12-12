@@ -17,25 +17,25 @@
 | **5. 虚函数与多态** | 通过 | `Product` 定义虚析构 `virtual ~Product() = default;`（`include/Product.h:15`）及纯虚接口 `getCategory()`、`getTypeCode()`、`calcSalePrice(int)`、`getExtraInfo()`、`serialize()`、`clone()`（`include/Product.h:18-23`），由 `Inventory` 通过 `std::vector<std::unique_ptr<Product>>`（`include/Inventory.h:53`）统一多态调度；<br>`User` 定义虚析构 `virtual ~User() = default;`（`include/User.h:13`）及多态接口 `getRoleCode()`、`getRoleName()`、`getDiscountRate()`、`showRoleBanner()`、`serialize()`、`clone()`、`isAdmin()` 等（`include/User.h:19-29`），由 `AccountManager` 与 `SupermarketApp` 统一多态调度。 |
 | **6. 函数重载** | 通过 | `Inventory::findProduct(int)` / `findProduct(const std::string&)`（`include/Inventory.h:27-29`）；<br>`Inventory::listProducts(bool)` / `listProducts(const std::string&, bool)`（`include/Inventory.h:30-31`）；<br>`ConsoleUI::inputInt`（`include/ConsoleUI.h:54-55`）与 `ConsoleUI::inputDouble`（`include/ConsoleUI.h:56-57`）。 |
 | **7. 运算符重载** | 通过 | `Product::operator==`、`operator<`、`operator<<`（`include/Product.h:45-47`）；<br>`CartItem::operator==`、`operator!=`、`operator<<`（`include/CartItem.h:29-32`）；<br>`ShoppingCart::operator+=`、`operator-=`（`include/ShoppingCart.h:25-27`）。 |
-| **8. STL 容器** | 通过 | `std::vector`：`Inventory::products_`（`include/Inventory.h:53`）、`AccountManager::users_`（`include/AccountManager.h:33`）、`Order::items_` & `OrderManager::orders_`（`include/Order.h:44,74`）、`PagedView<T>::items_`（`include/Templates.h:143`）；<br>`std::list`：`ShoppingCart::items_`（`include/ShoppingCart.h:45`）。 |
-| **9. STL 算法** | 通过 | `std::find_if`：`src/Inventory.cpp:58,64,125`、`src/ShoppingCart.cpp:174,178`；<br>`std::count_if`：`src/Inventory.cpp:95`；<br>`std::sort`：`src/Inventory.cpp:174`、`src/Order.cpp:146`；<br>`std::accumulate`：`src/Inventory.cpp:104-117`、`src/ShoppingCart.cpp:145`、`src/Order.cpp:24,120,125`；<br>`std::copy_if`：`include/Templates.h:49`、`src/Order.cpp:114`。 |
-| **10. 函数模板与类模板** | 通过 | 函数模板：`inputNumber<T>`（`include/Templates.h:21-42`）、`filterItems<T, Pred>`（`include/Templates.h:46-50`，在 `Inventory::getLowStockProducts` `src/Inventory.cpp:102` 实际调用）；<br>类模板：`PagedView<T>`（`include/Templates.h:55-146`），已在 `SupermarketApp::viewOrderHistory()`（`src/SupermarketApp.cpp:382-392`）与商品列表分页 `Inventory::displayPagedProducts()`（`src/Inventory.cpp:243-270`）中实际实例化使用。 |
+| **8. STL 容器** | 通过 | `std::vector`：`Inventory::products_`（`include/Inventory.h:53`）、`AccountManager::users_`（`include/AccountManager.h:33`）、`Order::items_` & `OrderManager::orders_`（`include/Order.h:44,74`）、`PagedView<T>::items_`（`include/Templates.h:142`）；<br>`std::list`：`ShoppingCart::items_`（`include/ShoppingCart.h:45`）。 |
+| **9. STL 算法** | 通过 | `std::find_if`：`src/Inventory.cpp:58,64,125`、`src/ShoppingCart.cpp:174,178`；<br>`std::count_if`：`src/Inventory.cpp:95`；<br>`std::sort`：`src/Inventory.cpp:174`、`src/Order.cpp:146`；<br>`std::accumulate`：`src/Inventory.cpp:104-117`、`src/ShoppingCart.cpp:145`、`src/Order.cpp:24,120,125`；<br>`std::copy_if`：`include/Templates.h:38`、`src/Order.cpp:114`。 |
+| **10. 函数模板与类模板** | 通过 | 函数模板：`inputNumber<T>`（`include/Templates.h:20-31`）、`filterItems<T, Pred>`（`include/Templates.h:35-39`，在 `Inventory::getLowStockProducts` `src/Inventory.cpp:102` 实际调用）；<br>类模板：`PagedView<T>`（`include/Templates.h:44-145`），通过 `runInteractivePages` / `runInteractive` 同时服务于 `SupermarketApp::viewOrderHistory()`（`src/SupermarketApp.cpp:382-392`）与 `Inventory::displayPagedProducts()`（`src/Inventory.cpp:243-252`）。 |
 | **11. 自定义异常体系** | 通过 | 基类 `SupermarketException : public std::runtime_error`（`include/Exceptions.h:9`），派生类 `FileIOException`（`include/Exceptions.h:15`）、`InvalidInputException`（`include/Exceptions.h:21`）、`InsufficientStockException`（`include/Exceptions.h:27`）；在 `Inventory::load()`（`src/Inventory.cpp:31-47`）与 `ShoppingCart::load()`/`save()`（`src/ShoppingCart.cpp:22-66` 逐行跳过损坏记录）及 `SupermarketApp` / `main.cpp:9-21` 统一 `try-catch` 捕获与恢复。 |
-| **12. 纯标准库 TUI 美化** | 通过 | ANSI 颜色体系 `ConsoleColor`（`include/ConsoleUI.h:9,28-39`），`ConsoleUI::initConsole()`（`src/ConsoleUI.cpp:16`）支持 Windows UTF-8 与 VT100；<br>Unicode 盒线表格 `TableColumn` & `printTable` 与 UTF-8/ANSI 宽度对齐（`include/ConsoleUI.h:13-17,42-48`，`src/ConsoleUI.cpp:193`）；<br>顶部状态栏横幅 `printStatusBar`（`include/ConsoleUI.h:49-50`，`src/ConsoleUI.cpp:238`）接入全菜单；<br>订单小票（含活动优惠标记）、历史订单与商品分页（`PagedView<T>`）及管理员低库存预警清单（`< 15` 件，`src/SupermarketApp.cpp:184-209`）。 |
+| **12. 纯标准库 TUI 美化** | 通过 | ANSI 颜色体系 `ConsoleColor`（`include/ConsoleUI.h:9,28-37`），`ConsoleUI::initConsole()`（`src/ConsoleUI.cpp:16`）支持 Windows UTF-8 与 VT100；<br>Unicode 盒线表格 `TableColumn` & `printTable` 与 UTF-8/ANSI 宽度对齐（`include/ConsoleUI.h:13-17,40-47`，`src/ConsoleUI.cpp:189`）；<br>顶部状态栏横幅 `printStatusBar`（`include/ConsoleUI.h:48-49`，`src/ConsoleUI.cpp:233`）接入全菜单；<br>订单小票（含活动优惠标记）、历史订单与商品分页（`PagedView<T>`）及管理员低库存预警清单（`< 15` 件，`src/SupermarketApp.cpp:184-209`）。 |
 
 ---
 
 ## 二、4 人分工与 `wc -l` 代码量核查记录
 
-核查命令：`wc -l include/*.h src/*.cpp`（总计 **2890 行**，有效代码 **2438 行**，全员单人有效代码量均 **≥ 350 行**，总代码量 **≥ 1000 行**）。
+核查命令：`wc -l include/*.h src/*.cpp`（总计 **2838 行**，全员单人代码量均 **≥ 350 行**，总代码量 **≥ 1000 行**）。
 
-| 成员 | 负责文件 | 各文件行数 (`wc -l`) | 合计行数 (有效行) | 达标状态 (≥ 350 行) |
+| 成员 | 负责文件 | 各文件行数 (`wc -l`) | 合计行数 | 达标状态 (≥ 350 行) |
 | :--- | :--- | :--- | :---: | :---: |
-| **Member 1 (`ui-core`)** | `include/Exceptions.h`<br>`include/ConsoleUI.h`<br>`src/ConsoleUI.cpp`<br>`include/Templates.h` | 34<br>72<br>367<br>151 | **624 (531)** | 达标 |
-| **Member 2 (`inventory-dev`)** | `include/Product.h`<br>`include/ProductTypes.h`<br>`include/Inventory.h`<br>`src/Product.cpp`<br>`src/ProductTypes.cpp`<br>`src/Inventory.cpp` | 65<br>97<br>70<br>93<br>125<br>388 | **838 (701)** | 达标 |
-| **Member 3 (`user-trade-dev`)** | `include/User.h`<br>`include/AccountManager.h`<br>`include/CartItem.h`<br>`include/ShoppingCart.h`<br>`include/Order.h`<br>`src/User.cpp`<br>`src/AccountManager.cpp`<br>`src/ShoppingCart.cpp`<br>`src/Order.cpp` | 100<br>40<br>47<br>52<br>81<br>93<br>130<br>193<br>204 | **940 (782)** | 达标 |
-| **Member 4 (`app-integrator`)** | `include/SupermarketApp.h`<br>`src/SupermarketApp.cpp`<br>`src/main.cpp` | 61<br>405<br>22 | **488 (424)** | 达标 |
-| **项目总计** | `include/*.h` + `src/*.cpp`（共 22 个源文件） | — | **2890 (2438)** | 达标 (≥ 1000 行) |
+| **Member 1 (`ui-core`)** | `include/Exceptions.h`<br>`include/ConsoleUI.h`<br>`src/ConsoleUI.cpp`<br>`include/Templates.h` | 34<br>70<br>361<br>150 | **615** | 达标 |
+| **Member 2 (`inventory-dev`)** | `include/Product.h`<br>`include/ProductTypes.h`<br>`include/Inventory.h`<br>`src/Product.cpp`<br>`src/ProductTypes.cpp`<br>`src/Inventory.cpp` | 65<br>97<br>70<br>93<br>107<br>371 | **803** | 达标 |
+| **Member 3 (`user-trade-dev`)** | `include/User.h`<br>`include/AccountManager.h`<br>`include/CartItem.h`<br>`include/ShoppingCart.h`<br>`include/Order.h`<br>`src/User.cpp`<br>`src/AccountManager.cpp`<br>`src/ShoppingCart.cpp`<br>`src/Order.cpp` | 100<br>40<br>47<br>52<br>81<br>89<br>126<br>193<br>204 | **932** | 达标 |
+| **Member 4 (`app-integrator`)** | `include/SupermarketApp.h`<br>`src/SupermarketApp.cpp`<br>`src/main.cpp` | 61<br>405<br>22 | **488** | 达标 |
+| **项目总计** | `include/*.h` + `src/*.cpp`（共 22 个源文件） | — | **2838** | 达标 (≥ 1000 行) |
 
 ---
 

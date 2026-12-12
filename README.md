@@ -44,7 +44,6 @@ g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp -o supermarket.exe
 ### 1.3 终端显示与跨平台说明
 
 - **Windows 控制台**：程序启动时自动调用 `ConsoleUI::initConsole()` 开启 UTF-8 编码与 VT100 虚拟终端颜色支持。
-- **关闭彩色输出**：如需在纯文本环境禁用 ANSI 颜色，可设置环境变量 `NO_COLOR=1`（或 `TERM=dumb`）。
 
 ---
 
@@ -108,8 +107,8 @@ supermarket-system-cpp/
 ├── README.md                 # 项目说明文档
 ├── ROADMAP.md                # 7 阶段 22 步重构路线图
 ├── ACCEPTANCE_CHECKLIST.md   # 课程考核验收自查清单与代码量核查记录
-├── inventory.txt             # 商品库存数据（兼容旧版 6 列与新版多态格式）
-├── users.txt                 # 用户账户数据（兼容旧版 2 列与新版角色/积分格式）
+├── inventory.txt             # 商品库存数据（FOOD / BEV / DAILY 多态格式）
+├── users.txt                 # 用户账户数据（ADMIN / CUSTOMER / VIP 格式）
 ├── cart.txt                  # 用户购物车持久化文件（逐行容错解析）
 ├── include/                  # 头文件目录（12 个 .h）
 └── src/                      # 源文件目录（10 个 .cpp）
