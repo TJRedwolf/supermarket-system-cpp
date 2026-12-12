@@ -1,46 +1,60 @@
-# 超市管理系统 C++17 面向对象重构验收自查清单 (ACCEPTANCE_CHECKLIST)
+# 验收自查清单
 
-> **构建标准**：`g++ -std=c++17 -Wall -Wextra -Iinclude`（0 警告、0 错误）  
-> **依赖约束**：纯 C++17 标准库，无任何第三方依赖  
-> **安全验证**：`-fsanitize=address,undefined`（ASan + UBSan 端到端回归通过）
+> 编译：`g++ -std=c++17 -Wall -Wextra -Iinclude`，0 警告、0 错误
+> 依赖：仅 C++17 标准库
+> 内存检查：`make asan` 版本跑通顾客购物、VIP 升级、管理员增改删、非法输入重试等流程，无 ASan / UBSan 报错
+
+为避免代码修改后行号失效，下表只写"文件 + 类 / 函数名"。
 
 ---
 
-## 一、课程考核核心技术点核查表
+## 一、课程考核要点
 
-| 考核项 | 验收结论 | 精确文件路径与行号证据 |
+| 考核项 | 结论 | 代码位置 |
 | :--- | :--- | :--- |
-| **1. 零全局变量** | 通过（0 个非常量全局/静态数据符号） | `nm -C --defined-only build/*.o \| grep -E " [DdBbGgSsCc] "` 返回 **0** 行；所有状态均封装于 `Inventory`、`AccountManager`、`ShoppingCart`、`OrderManager` 与 `SupermarketApp` 实例成员中，终端工具 `ConsoleUI`（`include/ConsoleUI.h:20`）全为无状态 `static` 方法。 |
-| **2. 类的封装与组合** | 通过 | `Product`（`include/Product.h:11`）、`CartItem`（`include/CartItem.h:12`）、`ShoppingCart`（`include/ShoppingCart.h:13`）、`Inventory`（`include/Inventory.h:16`）、`AccountManager`（`include/AccountManager.h:14`）、`Order` & `OrderManager`（`include/Order.h:27,54`）、`SupermarketApp`（`include/SupermarketApp.h:17`）。 |
-| **3. 商品 3 层继承体系** | 通过 | 第 1 层基类 `Product`（`include/Product.h:11`）<br>第 2 层中间派生类 `ConsumableProduct : public Product`（`include/ProductTypes.h:12`）与派生类 `DailyProduct : public Product`（`include/ProductTypes.h:27`）<br>第 3 层具体派生类 `FoodProduct : public ConsumableProduct`（`include/ProductTypes.h:49`）与 `BeverageProduct : public ConsumableProduct`（`include/ProductTypes.h:71`）。 |
-| **4. 用户 3 层继承体系** | 通过 | 第 1 层基类 `User`（`include/User.h:10`）<br>第 2 层派生类 `Customer : public User`（`include/User.h:40`）与 `Admin : public User`（`include/User.h:59`，在 `SupermarketApp::handleAdminLogin` `src/SupermarketApp.cpp:133` 通过 `AccountManager::login` 多态实例化并支持管理员改密）<br>第 3 层具体派生类 `VipCustomer : public Customer`（`include/User.h:73`）。 |
-| **5. 虚函数与多态** | 通过 | `Product` 定义虚析构 `virtual ~Product() = default;`（`include/Product.h:15`）及纯虚接口 `getCategory()`、`getTypeCode()`、`calcSalePrice(int)`、`getExtraInfo()`、`serialize()`、`clone()`（`include/Product.h:18-23`），由 `Inventory` 通过 `std::vector<std::unique_ptr<Product>>`（`include/Inventory.h:53`）统一多态调度；<br>`User` 定义虚析构 `virtual ~User() = default;`（`include/User.h:13`）及多态接口 `getRoleCode()`、`getRoleName()`、`getDiscountRate()`、`showRoleBanner()`、`serialize()`、`clone()`、`isAdmin()` 等（`include/User.h:19-29`），由 `AccountManager` 与 `SupermarketApp` 统一多态调度。 |
-| **6. 函数重载** | 通过 | `Inventory::findProduct(int)` / `findProduct(const std::string&)`（`include/Inventory.h:27-29`）；<br>`Inventory::listProducts(bool)` / `listProducts(const std::string&, bool)`（`include/Inventory.h:30-31`）；<br>`ConsoleUI::inputInt`（`include/ConsoleUI.h:54-55`）与 `ConsoleUI::inputDouble`（`include/ConsoleUI.h:56-57`）。 |
-| **7. 运算符重载** | 通过 | `Product::operator==`、`operator<`、`operator<<`（`include/Product.h:45-47`）；<br>`CartItem::operator==`、`operator!=`、`operator<<`（`include/CartItem.h:29-32`）；<br>`ShoppingCart::operator+=`、`operator-=`（`include/ShoppingCart.h:25-27`）。 |
-| **8. STL 容器** | 通过 | `std::vector`：`Inventory::products_`（`include/Inventory.h:53`）、`AccountManager::users_`（`include/AccountManager.h:33`）、`Order::items_` & `OrderManager::orders_`（`include/Order.h:44,74`）、`PagedView<T>::items_`（`include/Templates.h:142`）；<br>`std::list`：`ShoppingCart::items_`（`include/ShoppingCart.h:45`）。 |
-| **9. STL 算法** | 通过 | `std::find_if`：`src/Inventory.cpp:58,64,125`、`src/ShoppingCart.cpp:174,178`；<br>`std::count_if`：`src/Inventory.cpp:95`；<br>`std::sort`：`src/Inventory.cpp:174`、`src/Order.cpp:146`；<br>`std::accumulate`：`src/Inventory.cpp:104-117`、`src/ShoppingCart.cpp:145`、`src/Order.cpp:24,120,125`；<br>`std::copy_if`：`include/Templates.h:38`、`src/Order.cpp:114`。 |
-| **10. 函数模板与类模板** | 通过 | 函数模板：`inputNumber<T>`（`include/Templates.h:20-31`）、`filterItems<T, Pred>`（`include/Templates.h:35-39`，在 `Inventory::getLowStockProducts` `src/Inventory.cpp:102` 实际调用）；<br>类模板：`PagedView<T>`（`include/Templates.h:44-145`），通过 `runInteractivePages` / `runInteractive` 同时服务于 `SupermarketApp::viewOrderHistory()`（`src/SupermarketApp.cpp:382-392`）与 `Inventory::displayPagedProducts()`（`src/Inventory.cpp:243-252`）。 |
-| **11. 自定义异常体系** | 通过 | 基类 `SupermarketException : public std::runtime_error`（`include/Exceptions.h:9`），派生类 `FileIOException`（`include/Exceptions.h:15`）、`InvalidInputException`（`include/Exceptions.h:21`）、`InsufficientStockException`（`include/Exceptions.h:27`）；在 `Inventory::load()`（`src/Inventory.cpp:31-47`）与 `ShoppingCart::load()`/`save()`（`src/ShoppingCart.cpp:22-66` 逐行跳过损坏记录）及 `SupermarketApp` / `main.cpp:9-21` 统一 `try-catch` 捕获与恢复。 |
-| **12. 纯标准库 TUI 美化** | 通过 | ANSI 颜色体系 `ConsoleColor`（`include/ConsoleUI.h:9,28-37`），`ConsoleUI::initConsole()`（`src/ConsoleUI.cpp:16`）支持 Windows UTF-8 与 VT100；<br>Unicode 盒线表格 `TableColumn` & `printTable` 与 UTF-8/ANSI 宽度对齐（`include/ConsoleUI.h:13-17,40-47`，`src/ConsoleUI.cpp:189`）；<br>顶部状态栏横幅 `printStatusBar`（`include/ConsoleUI.h:48-49`，`src/ConsoleUI.cpp:233`）接入全菜单；<br>订单小票（含活动优惠标记）、历史订单与商品分页（`PagedView<T>`）及管理员低库存预警清单（`< 15` 件，`src/SupermarketApp.cpp:184-209`）。 |
+| 1. 不使用全局变量 | 通过 | `nm -C --defined-only build/*.o` 中没有非常量全局 / 静态数据符号；状态都在 `Inventory`、`AccountManager`、`ShoppingCart`、`OrderManager`、`SupermarketApp` 的私有成员里，`ConsoleUI` 只有静态函数 |
+| 2. 类的封装 | 通过 | `Product`、`CartItem`、`ShoppingCart`、`Inventory`、`User`、`AccountManager`、`Order`、`OrderManager`、`SupermarketApp`，成员变量均为 `private` / `protected`，通过 get/set 访问，set 函数中做合法性校验（如 `Product::setStock` 拒绝负数） |
+| 3. 商品三层继承 | 通过 | `ProductTypes.h`：`Product` → `ConsumableProduct` → `FoodProduct` / `BeverageProduct`；`Product` → `DailyProduct` |
+| 4. 用户三层继承 | 通过 | `User.h`：`User` → `Customer` → `VipCustomer`；`User` → `Admin` |
+| 5. 虚函数与多态 | 通过 | `Product` 纯虚函数 `getCategory`、`getTypeCode`、`calcSalePrice`、`getExtraInfo`、`serialize`、`clone`（`SupermarketApp::checkout` 中调用 `calcSalePrice` 按类型算折扣，`Product::serializeBase` 中调用 `getTypeCode` 写入类型标识）；`User` 纯虚函数 `getRoleName`、`getDiscountRate`、`showRoleBanner`、`serialize`、`clone` 等（`checkout` 中调用 `getDiscountRate` 计算会员价，`AccountManager::login` 中调用 `clone` 复制用户对象）；两个基类都有虚析构函数 |
+| 6. 函数重载 | 通过 | `Inventory::findProduct(int)` / `findProduct(int) const` / `findProduct(const std::string&)`；`Inventory::listProducts(bool)` / `listProducts(const std::string&, bool)` |
+| 7. 运算符重载 | 通过 | `Product::operator<`（`Inventory::compareByMode` 中按货号比较）、`operator<<`（`SupermarketApp::deleteProduct` 删除前输出商品）；`CartItem::operator==`（`ShoppingCart::operator+=` 中 `std::find` 查找）；`ShoppingCart::operator+=`（`SupermarketApp::addToCart`、`ShoppingCart::load`）、`operator-=`（`ShoppingCart::removeItemByIndex`） |
+| 8. STL 容器 | 通过 | `std::vector`：`Inventory::products_`、`AccountManager::users_`、`OrderManager::orders_`、`PagedView::items_`；`std::list`：`ShoppingCart::items_`；`std::map`：`OrderManager::getCategoryRevenueStats` |
+| 9. STL 算法 | 通过 | `std::find_if`（`Inventory::findProduct`、`ShoppingCart::findByProductId`）、`std::count_if`（`Inventory::countLowStock`）、`std::sort`（`Inventory::sortedProducts`、`OrderManager::getCategoryRevenueStats`）、`std::accumulate`（`Inventory::getTotalXxx`、`ShoppingCart::getTotalAmount`、`OrderManager::getTotalRevenue`）、`std::copy_if`（`filterItems`、`OrderManager::getOrdersByUser`） |
+| 10. 函数模板 | 通过 | `Templates.h`：`inputNumber<T>`（全程序的数值输入，`int` / `double` / `size_t` 三种实例化）；`filterItems<T, Pred>`（`Inventory::findProduct(string)`、`listProducts(category)`、`getLowStockProducts`） |
+| 11. 类模板 | 通过 | `Templates.h`：`PagedView<T>`，在 `SupermarketApp::showProducts`（`PagedView<const Product*>`）和 `viewOrderHistory`（`PagedView<Order>`）中使用 |
+| 12. 异常处理 | 通过 | `Exceptions.h`：`SupermarketException` 及 3 个派生类；`SupermarketApp::runSafely` 统一捕获菜单操作中的异常；`Inventory::load`、`ShoppingCart` 读文件时跳过格式错误的行 |
+| 13. 文件操作 | 通过 | `inventory.txt`（`Inventory::load/save`）、`users.txt`（`AccountManager::loadUsers/saveUsers`）、`cart.txt`（`ShoppingCart::load/save`）、`orders.txt`（`OrderManager::load/createOrder`） |
+| 14. 多文件结构 | 通过 | 12 个头文件 + 10 个源文件，按模块拆分 |
+| 15. 界面美化 | 通过 | `ConsoleUI`：彩色状态栏、Unicode 边框表格（按显示宽度对齐中英文）、彩色提示；`PagedView` 分页浏览 |
 
 ---
 
-## 二、4 人分工与 `wc -l` 代码量核查记录
+## 二、代码量
 
-核查命令：`wc -l include/*.h src/*.cpp`（总计 **2838 行**，全员单人代码量均 **≥ 350 行**，总代码量 **≥ 1000 行**）。
+统计命令：`wc -l include/*.h src/*.cpp`；"有效行"为去掉空行和注释行后的行数。
 
-| 成员 | 负责文件 | 各文件行数 (`wc -l`) | 合计行数 | 达标状态 (≥ 350 行) |
-| :--- | :--- | :--- | :---: | :---: |
-| **Member 1 (`ui-core`)** | `include/Exceptions.h`<br>`include/ConsoleUI.h`<br>`src/ConsoleUI.cpp`<br>`include/Templates.h` | 34<br>70<br>361<br>150 | **615** | 达标 |
-| **Member 2 (`inventory-dev`)** | `include/Product.h`<br>`include/ProductTypes.h`<br>`include/Inventory.h`<br>`src/Product.cpp`<br>`src/ProductTypes.cpp`<br>`src/Inventory.cpp` | 65<br>97<br>70<br>93<br>107<br>371 | **803** | 达标 |
-| **Member 3 (`user-trade-dev`)** | `include/User.h`<br>`include/AccountManager.h`<br>`include/CartItem.h`<br>`include/ShoppingCart.h`<br>`include/Order.h`<br>`src/User.cpp`<br>`src/AccountManager.cpp`<br>`src/ShoppingCart.cpp`<br>`src/Order.cpp` | 100<br>40<br>47<br>52<br>81<br>89<br>126<br>193<br>204 | **932** | 达标 |
-| **Member 4 (`app-integrator`)** | `include/SupermarketApp.h`<br>`src/SupermarketApp.cpp`<br>`src/main.cpp` | 61<br>405<br>22 | **488** | 达标 |
-| **项目总计** | `include/*.h` + `src/*.cpp`（共 22 个源文件） | — | **2838** | 达标 (≥ 1000 行) |
+| 成员 | 负责文件 | 总行数 | 有效行 |
+| :--- | :--- | :---: | :---: |
+| Member 1 | `Exceptions.h` 34、`ConsoleUI.h` 65、`ConsoleUI.cpp` 303、`Templates.h` 157 | 559 | 470 |
+| Member 2 | `Product.h` 65、`ProductTypes.h` 97、`Inventory.h` 64、`Product.cpp` 93、`ProductTypes.cpp` 107、`Inventory.cpp` 193 | 619 | 496 |
+| Member 3 | `User.h` 97、`AccountManager.h` 39、`CartItem.h` 38、`ShoppingCart.h` 49、`Order.h` 79、`User.cpp` 89、`AccountManager.cpp` 108、`ShoppingCart.cpp` 177、`Order.cpp` 201 | 877 | 711 |
+| Member 4 | `SupermarketApp.h` 73、`SupermarketApp.cpp` 521、`main.cpp` 22 | 616 | 523 |
+| **合计** | 22 个文件 | **2671** | **2200** |
+
+要求：人均有效代码 ≥ 350 行，总代码 ≥ 1000 行 —— **达标**。
 
 ---
 
-## 三、构建、符号与内存安全验收结论
+## 三、功能验收场景
 
-- **全量编译**：`make clean && make`（`g++ -std=c++17 -Wall -Wextra -Iinclude`）**0 警告、0 错误**。
-- **符号检查**：`nm -C --defined-only build/*.o | grep -E " [DdBbGgSsCc] "` 返回 **0** 个非常量全局/静态数据符号。
-- **内存与未定义行为检测**：`-fsanitize=address,undefined` 编译并完成隔离端到端回归（含 `OrderManager` 小票及 `orders.txt` 持久化、VIP 折扣、损坏数据行跳过、非法输入重试、Unicode 中文表格对齐、品类营收精确分摊），退出码 0，无内存泄漏或未定义行为。
+| 场景 | 操作 | 预期结果 |
+| :--- | :--- | :--- |
+| 注册登录 | 注册新用户后登录 | 显示"普通顾客"身份与累计消费 |
+| 多态计价 | 购买 5 瓶可乐 | 小计 15.75 元（饮品满 5 件 9 折），小票标注"活动优惠" |
+| VIP 升级 | `user3` 购买 4 瓶洗发水并结算 | 提示"会员身份已升级为：VIP会员(1级)"，`users.txt` 中角色变为 `VIP` |
+| 分页浏览 | 顾客菜单"显示库存信息" | 14 种商品分 2 页，`n` / `p` / `g` / `q` 翻页 |
+| 管理员维护 | 新增食品、修改扩展属性、删除 | 每步操作后 `inventory.txt` 立即保存 |
+| 低库存预警 | 管理员登录 | 列出 `面包`、`纸巾` 两种库存低于 15 的商品 |
+| 营收统计 | 管理员菜单 7 | 各品类营收之和等于全店总流水 |
+| 非法输入 | 菜单输入 `abc`、`9` | 提示"输入无效或超出范围 [1, 4]"并要求重新输入 |
