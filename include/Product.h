@@ -44,11 +44,11 @@ public:
     double getSalesRevenue() const noexcept { return sellPrice_ * static_cast<double>(sold_); }
     double getProfit() const noexcept { return (sellPrice_ - costPrice_) * static_cast<double>(sold_); }
 
-    bool operator==(const Product& other) const noexcept { return id_ == other.id_; }
     bool operator<(const Product& other) const noexcept { return id_ < other.id_; }
     friend std::ostream& operator<<(std::ostream& os, const Product& product);
 
 protected:
+    /// 公共字段序列化：品名 货号 进价 售价 库存 销量 类型标识（子类在后面追加扩展字段）
     std::string serializeBase() const;
 
 private:

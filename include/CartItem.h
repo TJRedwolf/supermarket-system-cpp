@@ -1,14 +1,12 @@
 #ifndef CART_ITEM_H
 #define CART_ITEM_H
 
-#include <iomanip>
-#include <ostream>
 #include <string>
 #include <utility>
 
 namespace supermarket {
 
-/// 购物车条目类：封装单条商品信息及 == / != / << 运算符重载
+/// 购物车条目类：封装单条商品信息，重载 == 按货号判断是否为同一商品（供 std::find 使用）
 class CartItem {
 public:
     CartItem() = default;
@@ -27,13 +25,6 @@ public:
     double getSubtotal() const { return unitPrice_ * static_cast<double>(quantity_); }
 
     bool operator==(const CartItem& other) const { return productId_ == other.productId_; }
-    bool operator!=(const CartItem& other) const { return !(*this == other); }
-
-    friend std::ostream& operator<<(std::ostream& os, const CartItem& item) {
-        os << "[货号:" << item.productId_ << "] " << item.productName_
-           << " x " << item.quantity_ << " (单价: " << item.unitPrice_ << ", 小计: " << item.getSubtotal() << ")";
-        return os;
-    }
 
 private:
     int productId_ = 0;

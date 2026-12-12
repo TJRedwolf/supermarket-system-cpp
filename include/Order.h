@@ -66,8 +66,6 @@ public:
     std::vector<CategoryRevenueStat> getCategoryRevenueStats() const;
     void printRevenueReport() const;
 
-    static std::string currentTimestamp();
-
 private:
     std::string generateOrderId() const;
     static void writeOrderBlock(std::ostream& os, const Order& order);

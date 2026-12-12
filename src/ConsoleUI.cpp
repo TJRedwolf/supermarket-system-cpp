@@ -257,26 +257,6 @@ std::string ConsoleUI::trim(const std::string& text) {
     return text.substr(start, text.find_last_not_of(ws) - start + 1);
 }
 
-int ConsoleUI::parseInt(const std::string& raw) {
-    std::string s = trim(raw);
-    std::istringstream iss(s);
-    int val = 0;
-    if (s.empty() || !(iss >> val) || !iss.eof()) {
-        throw InvalidInputException("无效的整数格式: " + s);
-    }
-    return val;
-}
-
-double ConsoleUI::parseDouble(const std::string& raw) {
-    std::string s = trim(raw);
-    std::istringstream iss(s);
-    double val = 0.0;
-    if (s.empty() || !(iss >> val) || !iss.eof()) {
-        throw InvalidInputException("无效的数值格式: " + s);
-    }
-    return val;
-}
-
 std::string ConsoleUI::readLineOrThrow(const std::string& prompt) {
     if (!prompt.empty()) {
         std::cout << prompt << std::flush;
@@ -301,50 +281,6 @@ std::string ConsoleUI::inputString(const std::string& prompt, bool allowEmpty) {
     }
 }
 
-int ConsoleUI::inputInt(const std::string& prompt) {
-    while (true) {
-        try {
-            return parseInt(readLineOrThrow(prompt));
-        } catch (const InvalidInputException&) {
-            printWarning("输入错误，请输入有效的整数。");
-        }
-    }
-}
-
-int ConsoleUI::inputInt(const std::string& prompt, int minVal, int maxVal) {
-    while (true) {
-        int val = inputInt(prompt);
-        if (val >= minVal && val <= maxVal) {
-            return val;
-        }
-        std::ostringstream oss;
-        oss << "输入超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。";
-        printWarning(oss.str());
-    }
-}
-
-double ConsoleUI::inputDouble(const std::string& prompt) {
-    while (true) {
-        try {
-            return parseDouble(readLineOrThrow(prompt));
-        } catch (const InvalidInputException&) {
-            printWarning("输入错误，请输入有效的数字。");
-        }
-    }
-}
-
-double ConsoleUI::inputDouble(const std::string& prompt, double minVal, double maxVal) {
-    while (true) {
-        double val = inputDouble(prompt);
-        if (val >= minVal && val <= maxVal) {
-            return val;
-        }
-        std::ostringstream oss;
-        oss << "输入超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。";
-        printWarning(oss.str());
-    }
-}
-
 char ConsoleUI::inputChar(const std::string& prompt, bool allowEmpty) {
     while (true) {
         std::string trimmed = trim(readLineOrThrow(prompt));
@@ -356,6 +292,12 @@ char ConsoleUI::inputChar(const std::string& prompt, bool allowEmpty) {
         }
         printWarning("输入不能为空，请输入一个字符。");
     }
+}
+
+/// y/Y 表示确认，其他输入或直接回车表示取消
+bool ConsoleUI::confirm(const std::string& prompt) {
+    char ch = inputChar(prompt, true);
+    return ch == 'y' || ch == 'Y';
 }
 
 } // namespace supermarket

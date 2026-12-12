@@ -38,7 +38,7 @@ public:
     std::string getTypeCode() const override { return "DAILY"; }
     double calcSalePrice(int qty) const override;
     std::string getExtraInfo() const override { return "规格:" + spec_; }
-    std::string serialize() const override { return serializeBase() + " DAILY " + spec_; }
+    std::string serialize() const override { return serializeBase() + " " + spec_; }
     std::unique_ptr<Product> clone() const override { return std::make_unique<DailyProduct>(*this); }
 
 private:
@@ -89,7 +89,7 @@ private:
     int volumeMl_ = 500;
 };
 
-/// 工厂反序列化函数：兼容旧版 6 列 inventory.txt 与新版带类型前缀格式
+/// 工厂反序列化函数：按 inventory.txt 一行中的类型标识（FOOD / BEV / DAILY）创建对应子类对象
 std::unique_ptr<Product> createProductFromLine(const std::string& line);
 
 } // namespace supermarket

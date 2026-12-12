@@ -14,18 +14,15 @@ class ShoppingCart {
 public:
     explicit ShoppingCart(std::string filePath = "cart.txt");
 
-    void setOwner(const std::string& username) { ownerUsername_ = username; }
     void load(const std::string& username);
     void save() const;
 
-    void addItem(int productId, const std::string& productName, double unitPrice, int quantity, int availableStock = -1);
     void removeItemByIndex(std::size_t oneBasedIndex);
-    void updateQuantityByIndex(std::size_t oneBasedIndex, int newQuantity, int availableStock = -1);
+    void updateQuantityByIndex(std::size_t oneBasedIndex, int newQuantity);
     bool syncItemInfo(int productId, const std::string& productName, double unitPrice);
 
-    ShoppingCart& operator+=(const CartItem& item);
-    ShoppingCart& operator-=(const CartItem& item);
-    ShoppingCart& operator-=(int productId);
+    ShoppingCart& operator+=(const CartItem& item);   // 加购：同货号则累加数量
+    ShoppingCart& operator-=(int productId);           // 按货号整条移除
 
     void clear() { items_.clear(); }
     bool isEmpty() const { return items_.empty(); }

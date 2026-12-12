@@ -13,63 +13,64 @@
 
 namespace supermarket {
 
-ShoppingCart::ShoppingCart(std::string filePath) : filePath_(std::move(filePath)) {}
+namespace {
 
-void ShoppingCart::load(const std::string& username) {
-    ownerUsername_ = username;
-    items_.clear();
-    if (ownerUsername_.empty()) return;
+/// cart.txt 中的一行：用户名 货号 品名 单价 数量
+struct CartRecord {
+    std::string user;
+    int id = 0;
+    std::string name;
+    double price = 0.0;
+    int quantity = 0;
+};
 
-    std::ifstream ifs(filePath_);
-    if (!ifs.is_open()) return;
+/// 读取 cart.txt 全部有效行（load 与 save 共用），损坏行给出提示并跳过
+std::vector<CartRecord> readCartFile(const std::string& filePath) {
+    std::vector<CartRecord> records;
+    std::ifstream ifs(filePath);
     std::string line;
     std::size_t lineNumber = 0;
     while (std::getline(ifs, line)) {
         ++lineNumber;
         if (ConsoleUI::trim(line).empty()) continue;
         std::istringstream iss(line);
-        std::string fileUser, productName;
-        int productId = 0, quantity = 0;
-        double price = 0.0;
-        if (!(iss >> fileUser >> productId >> productName >> price >> quantity)) {
+        CartRecord rec;
+        if (!(iss >> rec.user >> rec.id >> rec.name >> rec.price >> rec.quantity)) {
             ConsoleUI::printWarning("购物车文件第 " + std::to_string(lineNumber) + " 行格式异常，已跳过。");
             continue;
         }
-        if (fileUser != ownerUsername_ || quantity <= 0) continue;
-        auto it = findByProductId(productId);
-        if (it != items_.end()) it->addQuantity(quantity);
-        else items_.emplace_back(productId, productName, price, quantity);
+        records.push_back(std::move(rec));
+    }
+    return records;
+}
+
+} // namespace
+
+ShoppingCart::ShoppingCart(std::string filePath) : filePath_(std::move(filePath)) {}
+
+void ShoppingCart::load(const std::string& username) {
+    ownerUsername_ = username;
+    items_.clear();
+    for (const auto& rec : readCartFile(filePath_)) {
+        if (rec.user == ownerUsername_ && rec.quantity > 0) {
+            *this += CartItem(rec.id, rec.name, rec.price, rec.quantity);
+        }
     }
 }
 
 void ShoppingCart::save() const {
     if (ownerUsername_.empty()) return;
-    struct RawCartRecord { std::string user; int id; std::string name; double price; int quantity; };
-    std::vector<RawCartRecord> otherRecords;
-    std::ifstream ifs(filePath_);
-    if (ifs.is_open()) {
-        std::string line;
-        std::size_t lineNumber = 0;
-        while (std::getline(ifs, line)) {
-            ++lineNumber;
-            if (ConsoleUI::trim(line).empty()) continue;
-            std::istringstream iss(line);
-            RawCartRecord rec{};
-            if (!(iss >> rec.user >> rec.id >> rec.name >> rec.price >> rec.quantity)) {
-                ConsoleUI::printWarning("购物车文件第 " + std::to_string(lineNumber) + " 行格式异常，已跳过。");
-                continue;
-            }
-            if (rec.user != ownerUsername_) otherRecords.push_back(std::move(rec));
-        }
-    }
-
+    // 先保留其他用户的记录，再写入当前用户的购物车
+    std::vector<CartRecord> records = readCartFile(filePath_);
     std::ofstream ofs(filePath_, std::ios::trunc);
     if (!ofs.is_open()) {
         throw FileIOException("无法打开购物车文件进行写入: " + filePath_);
     }
     ofs << std::fixed << std::setprecision(2);
-    for (const auto& rec : otherRecords) {
-        ofs << rec.user << ' ' << rec.id << ' ' << rec.name << ' ' << rec.price << ' ' << rec.quantity << '\n';
+    for (const auto& rec : records) {
+        if (rec.user != ownerUsername_) {
+            ofs << rec.user << ' ' << rec.id << ' ' << rec.name << ' ' << rec.price << ' ' << rec.quantity << '\n';
+        }
     }
     for (const auto& item : items_) {
         ofs << ownerUsername_ << ' ' << item.getProductId() << ' ' << item.getProductName() << ' '
@@ -77,20 +78,9 @@ void ShoppingCart::save() const {
     }
 }
 
-void ShoppingCart::addItem(int productId, const std::string& productName, double unitPrice, int quantity, int availableStock) {
-    if (quantity <= 0) throw InvalidInputException("购买数量必须大于 0！");
-    if (unitPrice < 0.0) throw InvalidInputException("商品单价不能为负数！");
-    if (productName.empty()) throw InvalidInputException("商品名称不能为空！");
-    if (availableStock >= 0 && getItemQuantity(productId) + quantity > availableStock)
-        throw InsufficientStockException("购买数量超过当前库存！");
-    *this += CartItem(productId, productName, unitPrice, quantity);
-}
-
 ShoppingCart& ShoppingCart::operator+=(const CartItem& item) {
     if (item.getQuantity() <= 0) throw InvalidInputException("购买数量必须大于 0！");
-    if (item.getUnitPrice() < 0.0) throw InvalidInputException("商品单价不能为负数！");
-    if (item.getProductName().empty()) throw InvalidInputException("商品名称不能为空！");
-    auto it = std::find(items_.begin(), items_.end(), item);
+    auto it = std::find(items_.begin(), items_.end(), item);  // 使用 CartItem::operator==
     if (it != items_.end()) {
         it->setProductName(item.getProductName());
         it->setUnitPrice(item.getUnitPrice());
@@ -101,37 +91,31 @@ ShoppingCart& ShoppingCart::operator+=(const CartItem& item) {
     return *this;
 }
 
-ShoppingCart& ShoppingCart::operator-=(const CartItem& item) {
-    auto it = std::find(items_.begin(), items_.end(), item);
-    if (it == items_.end()) return *this;
-    if (item.getQuantity() <= 0 || item.getQuantity() >= it->getQuantity()) items_.erase(it);
-    else it->setQuantity(it->getQuantity() - item.getQuantity());
-    return *this;
-}
-
 ShoppingCart& ShoppingCart::operator-=(int productId) {
     auto it = findByProductId(productId);
     if (it != items_.end()) items_.erase(it);
     return *this;
 }
 
-void ShoppingCart::removeItemByIndex(std::size_t oneBasedIndex) { items_.erase(findByIndex(oneBasedIndex)); }
+void ShoppingCart::removeItemByIndex(std::size_t oneBasedIndex) {
+    *this -= findByIndex(oneBasedIndex)->getProductId();
+}
 
-void ShoppingCart::updateQuantityByIndex(std::size_t oneBasedIndex, int newQuantity, int availableStock) {
+void ShoppingCart::updateQuantityByIndex(std::size_t oneBasedIndex, int newQuantity) {
     if (newQuantity <= 0) throw InvalidInputException("购买数量必须大于 0！");
-    if (availableStock >= 0 && newQuantity > availableStock) throw InsufficientStockException("购买数量超过当前库存！");
     findByIndex(oneBasedIndex)->setQuantity(newQuantity);
 }
 
+/// 结算前把购物车里的品名、单价同步为库存中的最新值，返回是否发生了变化
 bool ShoppingCart::syncItemInfo(int productId, const std::string& productName, double unitPrice) {
     auto it = findByProductId(productId);
     if (it == items_.end()) return false;
     bool changed = false;
-    if (!productName.empty() && it->getProductName() != productName) {
+    if (it->getProductName() != productName) {
         it->setProductName(productName);
         changed = true;
     }
-    if (unitPrice >= 0.0 && std::abs(it->getUnitPrice() - unitPrice) > 1e-9) {
+    if (std::abs(it->getUnitPrice() - unitPrice) > 1e-9) {
         it->setUnitPrice(unitPrice);
         changed = true;
     }

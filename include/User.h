@@ -24,11 +24,8 @@ public:
     virtual std::unique_ptr<User> clone() const = 0;
 
     virtual bool isAdmin() const { return false; }
-    virtual double getTotalSpent() const { return 0.0; }
-    virtual int getVipLevel() const { return 0; }
-    virtual int getPoints() const { return 0; }
 
-    /// 反序列化单行 users.txt（兼容旧版 2 列与新版 6 列格式）
+    /// 反序列化单行 users.txt（格式：用户名 密码 角色 累计消费 VIP等级 积分）
     static std::unique_ptr<User> deserialize(const std::string& line);
 
 protected:
@@ -48,7 +45,7 @@ public:
     std::string serialize() const override;
     std::unique_ptr<User> clone() const override { return std::make_unique<Customer>(*this); }
 
-    double getTotalSpent() const override { return totalSpent_; }
+    double getTotalSpent() const { return totalSpent_; }
     void addSpent(double amount);
 
 protected:
@@ -84,8 +81,8 @@ public:
     std::string serialize() const override;
     std::unique_ptr<User> clone() const override { return std::make_unique<VipCustomer>(*this); }
 
-    int getVipLevel() const override { return vipLevel_; }
-    int getPoints() const override { return points_; }
+    int getVipLevel() const { return vipLevel_; }
+    int getPoints() const { return points_; }
     void addPoints(int pts) { if (pts > 0) points_ += pts; }
     void updateLevelBySpent();
     static int computeLevelForSpent(double totalSpent);

@@ -51,7 +51,7 @@ std::string FoodProduct::getExtraInfo() const {
 }
 
 std::string FoodProduct::serialize() const {
-    return serializeBase() + " FOOD " + std::to_string(getShelfLifeDays()) + ' ' + (isNearExpiry_ ? '1' : '0');
+    return serializeBase() + ' ' + std::to_string(getShelfLifeDays()) + ' ' + (isNearExpiry_ ? '1' : '0');
 }
 
 BeverageProduct::BeverageProduct(int id, const std::string& name, double costPrice, double sellPrice,
@@ -75,7 +75,7 @@ std::string BeverageProduct::getExtraInfo() const {
 }
 
 std::string BeverageProduct::serialize() const {
-    return serializeBase() + " BEV " + std::to_string(getShelfLifeDays()) + ' ' + std::to_string(volumeMl_);
+    return serializeBase() + ' ' + std::to_string(getShelfLifeDays()) + ' ' + std::to_string(volumeMl_);
 }
 
 std::unique_ptr<Product> createProductFromLine(const std::string& line) {

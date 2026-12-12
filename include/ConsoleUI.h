@@ -48,16 +48,11 @@ public:
     static void printStatusBar(const std::string& systemName, const std::string& roleName,
                                const std::string& username, const std::string& extraInfo = "", int minWidth = 64);
 
-    // 字符串裁剪、严格解析与安全输入
+    // 字符串裁剪与安全输入（数值输入请使用 Templates.h 中的 inputNumber<T>）
     static std::string trim(const std::string& text);
-    static int parseInt(const std::string& raw);
-    static double parseDouble(const std::string& raw);
     static std::string inputString(const std::string& prompt, bool allowEmpty = false);
-    static int inputInt(const std::string& prompt);
-    static int inputInt(const std::string& prompt, int minVal, int maxVal);
-    static double inputDouble(const std::string& prompt);
-    static double inputDouble(const std::string& prompt, double minVal, double maxVal);
     static char inputChar(const std::string& prompt, bool allowEmpty = false);
+    static bool confirm(const std::string& prompt);
 
 private:
     static std::string readLineOrThrow(const std::string& prompt);

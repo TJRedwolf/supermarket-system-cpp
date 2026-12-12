@@ -14,6 +14,24 @@
 
 namespace supermarket {
 
+namespace {
+
+/// 按 strftime 格式串格式化当前本地时间（如 "%Y-%m-%d %H:%M:%S"）
+std::string formatNow(const char* format) {
+    const std::time_t now = std::time(nullptr);
+    std::tm tmBuf{};
+#if defined(_WIN32)
+    localtime_s(&tmBuf, &now);
+#else
+    localtime_r(&now, &tmBuf);
+#endif
+    char buf[32] = {0};
+    std::strftime(buf, sizeof(buf), format, &tmBuf);
+    return buf;
+}
+
+} // namespace
+
 Order::Order(std::string orderId, std::string timestamp, std::string username,
              std::vector<OrderItem> items, double originalTotal, double finalTotal)
     : orderId_(std::move(orderId)), timestamp_(std::move(timestamp)), username_(std::move(username)),
@@ -96,7 +114,7 @@ void OrderManager::load() {
 
 Order OrderManager::createOrder(const std::string& username, std::vector<OrderItem> items,
                                 double originalTotal, double finalTotal) {
-    Order order(generateOrderId(), currentTimestamp(), username, std::move(items), originalTotal, finalTotal);
+    Order order(generateOrderId(), formatNow("%Y-%m-%d %H:%M:%S"), username, std::move(items), originalTotal, finalTotal);
     std::ofstream ofs(filePath_, std::ios::app);
     if (!ofs.is_open()) {
         throw FileIOException("无法打开订单文件进行追加写入: " + filePath_);
@@ -132,7 +150,7 @@ std::vector<CategoryRevenueStat> OrderManager::getCategoryRevenueStats() const {
         const double ratio = (orderLineSum > 0.0) ? (order.getFinalTotal() / orderLineSum) : 1.0;
         for (const auto& item : order.getItems()) {
             const double effectiveRev = item.lineTotal * ratio;
-            byCategory[item.category.empty() ? "其他" : item.category] += effectiveRev;
+            byCategory[item.category] += effectiveRev;
             totalLineRevenue += effectiveRev;
         }
     }
@@ -162,30 +180,9 @@ void OrderManager::printRevenueReport() const {
     ConsoleUI::printTable(columns, rows);
 }
 
-std::string OrderManager::currentTimestamp() {
-    const std::time_t now = std::time(nullptr);
-    std::tm tmBuf{};
-#if defined(_WIN32)
-    localtime_s(&tmBuf, &now);
-#else
-    localtime_r(&now, &tmBuf);
-#endif
-    char buf[32] = {0};
-    return (std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tmBuf) > 0) ? std::string(buf) : "1970-01-01 00:00:00";
-}
-
 std::string OrderManager::generateOrderId() const {
-    const std::time_t now = std::time(nullptr);
-    std::tm tmBuf{};
-#if defined(_WIN32)
-    localtime_s(&tmBuf, &now);
-#else
-    localtime_r(&now, &tmBuf);
-#endif
-    char dateBuf[16] = {0};
-    std::strftime(dateBuf, sizeof(dateBuf), "%Y%m%d", &tmBuf);
     std::ostringstream oss;
-    oss << "ORD-" << dateBuf << '-' << std::setw(4) << std::setfill('0') << (orders_.size() + 1);
+    oss << "ORD-" << formatNow("%Y%m%d") << '-' << std::setw(4) << std::setfill('0') << (orders_.size() + 1);
     return oss.str();
 }
 
@@ -196,7 +193,7 @@ void OrderManager::writeOrderBlock(std::ostream& os, const Order& order) {
        << order.getItems().size() << ' ' << order.getTimestamp() << '\n';
     for (const auto& item : order.getItems()) {
         os << "ITEM " << item.productId << ' ' << item.productName << ' '
-           << (item.category.empty() ? "其他" : item.category) << ' '
+           << item.category << ' '
            << item.unitPrice << ' ' << item.quantity << ' ' << item.lineTotal << '\n';
     }
 }

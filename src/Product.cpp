@@ -79,7 +79,7 @@ void Product::deductStock(int amount) {
 std::string Product::serializeBase() const {
     std::ostringstream oss;
     oss << name_ << ' ' << id_ << ' ' << std::fixed << std::setprecision(2)
-        << costPrice_ << ' ' << sellPrice_ << ' ' << stock_ << ' ' << sold_;
+        << costPrice_ << ' ' << sellPrice_ << ' ' << stock_ << ' ' << sold_ << ' ' << getTypeCode();
     return oss.str();
 }
 

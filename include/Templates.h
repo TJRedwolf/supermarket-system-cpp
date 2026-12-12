@@ -15,9 +15,13 @@
 
 namespace supermarket {
 
-/// 泛型安全数值输入函数模板：读取 T 类型数值并校验区间 [minVal, maxVal]
+/// 泛型安全数值输入函数模板：读取 T 类型数值（int / double / size_t 等）并校验区间 [minVal, maxVal]
+/// 不传区间时只校验格式，例如 inputNumber<int>("请输入货号：")
 template <typename T>
-T inputNumber(const std::string& prompt, T minVal, T maxVal) {
+T inputNumber(const std::string& prompt,
+              T minVal = std::numeric_limits<T>::lowest(),
+              T maxVal = std::numeric_limits<T>::max()) {
+    const bool hasRange = minVal != std::numeric_limits<T>::lowest() || maxVal != std::numeric_limits<T>::max();
     while (true) {
         std::string s = ConsoleUI::trim(ConsoleUI::inputString(prompt, false));
         std::istringstream iss(s);
@@ -26,7 +30,11 @@ T inputNumber(const std::string& prompt, T minVal, T maxVal) {
         if (!badNegative && (iss >> val) && iss.eof() && val >= minVal && val <= maxVal) {
             return val;
         }
-        std::cout << "输入无效或超出范围 [" << minVal << ", " << maxVal << "]，请重新输入。\n";
+        std::ostringstream tip;
+        tip << "输入无效";
+        if (hasRange) tip << "或超出范围 [" << minVal << ", " << maxVal << "]";
+        tip << "，请重新输入。";
+        ConsoleUI::printWarning(tip.str());
     }
 }
 
@@ -48,7 +56,6 @@ public:
           pageSize_(pageSize == 0 ? 5 : pageSize),
           currentPage_(items_.empty() ? 0 : 1) {}
 
-    std::size_t totalItems() const noexcept { return items_.size(); }
     std::size_t currentPage() const noexcept { return currentPage_; }
     std::size_t totalPages() const noexcept {
         return items_.empty() ? 0 : (items_.size() + pageSize_ - 1) / pageSize_;

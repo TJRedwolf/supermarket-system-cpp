@@ -3,7 +3,6 @@
 
 #include <cctype>
 #include <fstream>
-#include <iostream>
 
 namespace supermarket {
 
@@ -39,72 +38,55 @@ void AccountManager::saveUsers() const {
     }
 }
 
-bool AccountManager::registerUser(const std::string& username, const std::string& password, bool isAdmin) {
+void AccountManager::registerUser(const std::string& username, const std::string& password) {
     validateCredential(username, "用户名");
     validateCredential(password, "密码");
-    if (userExists(username)) return false;
-    if (isAdmin) users_.push_back(std::make_unique<Admin>(username, password));
-    else users_.push_back(std::make_unique<Customer>(username, password, 0.0));
+    if (userExists(username)) throw InvalidInputException("用户名已存在！");
+    users_.push_back(std::make_unique<Customer>(username, password));
     saveUsers();
-    return true;
 }
 
-std::unique_ptr<User> AccountManager::login(const std::string& username, const std::string& password) {
-    if (username.empty() || password.empty()) return nullptr;
-    for (const auto& user : users_) {
-        if (user->getUsername() == username && user->getPassword() == password) {
-            currentUsername_ = username;
-            return user->clone();
-        }
-    }
-    return nullptr;
+/// 登录成功返回用户对象的多态副本（通过虚函数 clone() 复制），失败返回 nullptr
+std::unique_ptr<User> AccountManager::login(const std::string& username, const std::string& password) const {
+    const std::size_t idx = findUserIndex(username);
+    if (idx >= users_.size() || users_[idx]->getPassword() != password) return nullptr;
+    return users_[idx]->clone();
 }
 
-void AccountManager::logout() { currentUsername_.clear(); }
-
-bool AccountManager::changePassword(const std::string& oldPassword,
-                                    const std::string& newPassword,
-                                    const std::string& confirmPassword) {
-    if (!isLoggedIn()) throw InvalidInputException("请先登录用户账号！");
+bool AccountManager::changePassword(const std::string& username, const std::string& oldPassword,
+                                    const std::string& newPassword, const std::string& confirmPassword) {
     if (newPassword != confirmPassword) throw InvalidInputException("两次输入的新密码不一致！");
     validateCredential(newPassword, "新密码");
 
-    const std::size_t idx = findUserIndex(currentUsername_);
+    const std::size_t idx = findUserIndex(username);
     if (idx >= users_.size() || users_[idx]->getPassword() != oldPassword) return false;
     users_[idx]->setPassword(newPassword);
     saveUsers();
     return true;
 }
 
+/// 记录一次消费：累加消费额，普通顾客达标升级为 VIP，VIP 按消费额提升等级并赠送积分
+/// 返回更新后的用户副本，调用方可以对比前后 getRoleName() 判断是否升级
 std::unique_ptr<User> AccountManager::recordPurchase(const std::string& username, double amount) {
-    if (amount < 0.0) throw InvalidInputException("消费金额不能为负数！");
     const std::size_t idx = findUserIndex(username);
-    if (idx >= users_.size()) return nullptr;
+    if (idx >= users_.size()) throw InvalidInputException("用户不存在: " + username);
 
     User* basePtr = users_[idx].get();
     if (auto* vip = dynamic_cast<VipCustomer*>(basePtr)) {
-        const int oldLevel = vip->getVipLevel();
         vip->addSpent(amount);
         vip->addPoints(static_cast<int>(amount));
         vip->updateLevelBySpent();
-        if (vip->getVipLevel() > oldLevel) {
-            std::cout << "恭喜！您的 VIP 等级已提升至 " << vip->getVipLevel() << " 级！\n";
-        }
-        saveUsers();
-        return vip->clone();
-    }
-    if (auto* cust = dynamic_cast<Customer*>(basePtr)) {
+    } else if (auto* cust = dynamic_cast<Customer*>(basePtr)) {
         cust->addSpent(amount);
-        if (cust->getTotalSpent() >= VipCustomer::kVipUpgradeThreshold) {
-            const double totalSpent = cust->getTotalSpent();
+        const double totalSpent = cust->getTotalSpent();
+        if (totalSpent >= VipCustomer::kVipUpgradeThreshold) {
             users_[idx] = std::make_unique<VipCustomer>(
                 cust->getUsername(), cust->getPassword(), totalSpent,
                 VipCustomer::computeLevelForSpent(totalSpent), static_cast<int>(totalSpent));
         }
-        saveUsers();
-        return users_[idx]->clone();
     }
-    return basePtr->clone();
+    saveUsers();
+    return users_[idx]->clone();
 }
 
 bool AccountManager::userExists(const std::string& username) const { return findUserIndex(username) < users_.size(); }
