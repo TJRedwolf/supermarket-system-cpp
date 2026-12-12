@@ -49,9 +49,12 @@ void Inventory::load() {
 
 void Inventory::save() const {
     std::ofstream fout(filePath_, std::ios::trunc);
-    if (!fout.is_open()) throw FileIOException("无法打开库存文件进行保存: " + filePath_);
-    for (const auto& product : products_) fout << product->serialize() << '\n';
-    if (!fout) throw FileIOException("写入库存文件失败: " + filePath_);
+    if (!fout.is_open()) {
+        throw FileIOException("无法打开库存文件进行保存: " + filePath_);
+    }
+    for (const auto& product : products_) {
+        fout << product->serialize() << '\n';
+    }
 }
 
 Product* Inventory::findProduct(int id) {
@@ -158,10 +161,18 @@ std::vector<const Product*> Inventory::collectPointers() const {
 }
 
 bool Inventory::compareByMode(const Product* a, const Product* b, SortMode mode) {
-    if (mode == SortMode::ByPriceAsc && a->getSellPrice() != b->getSellPrice()) return a->getSellPrice() < b->getSellPrice();
-    if (mode == SortMode::ByPriceDesc && a->getSellPrice() != b->getSellPrice()) return a->getSellPrice() > b->getSellPrice();
-    if (mode == SortMode::BySoldDesc && a->getSold() != b->getSold()) return a->getSold() > b->getSold();
-    if (mode == SortMode::ByStockAsc && a->getStock() != b->getStock()) return a->getStock() < b->getStock();
+    if (mode == SortMode::ByPriceAsc && a->getSellPrice() != b->getSellPrice()) {
+        return a->getSellPrice() < b->getSellPrice();
+    }
+    if (mode == SortMode::ByPriceDesc && a->getSellPrice() != b->getSellPrice()) {
+        return a->getSellPrice() > b->getSellPrice();
+    }
+    if (mode == SortMode::BySoldDesc && a->getSold() != b->getSold()) {
+        return a->getSold() > b->getSold();
+    }
+    if (mode == SortMode::ByStockAsc && a->getStock() != b->getStock()) {
+        return a->getStock() < b->getStock();
+    }
     return a->getId() < b->getId();
 }
 
@@ -242,55 +253,92 @@ void Inventory::displayPagedProducts(const std::vector<const Product*>& items, b
         printTable(pager.currentPageItems(), showCost, false);
         char cmd = ConsoleUI::inputChar("操作：[n]下一页 [p]上一页 [g]跳转 [q]返回（默认 q）：", true);
         if (cmd == '\0' || cmd == 'q' || cmd == 'Q') break;
-        if (cmd == 'n' || cmd == 'N') { if (!pager.nextPage()) ConsoleUI::printWarning("已经是最后一页。"); }
-        else if (cmd == 'p' || cmd == 'P') { if (!pager.prevPage()) ConsoleUI::printWarning("已经是第一页。"); }
-        else if (cmd == 'g' || cmd == 'G') pager.goToPage(inputNumber<std::size_t>("请输入目标页码：", 1, pager.totalPages()));
-        else ConsoleUI::printWarning("无效指令，请输入 n / p / g / q。");
+        if (cmd == 'n' || cmd == 'N') {
+            if (!pager.nextPage()) {
+                ConsoleUI::printWarning("已经是最后一页。");
+            }
+        } else if (cmd == 'p' || cmd == 'P') {
+            if (!pager.prevPage()) {
+                ConsoleUI::printWarning("已经是第一页。");
+            }
+        } else if (cmd == 'g' || cmd == 'G') {
+            pager.goToPage(inputNumber<std::size_t>("请输入目标页码：", 1, pager.totalPages()));
+        } else {
+            ConsoleUI::printWarning("无效指令，请输入 n / p / g / q。");
+        }
     }
 }
 
 void Inventory::showAdminProducts(bool askSort) const {
-    if (warnIfEmpty()) return;
-    if (askSort) displayPagedProducts(sortedPointers(chooseSortMode()), true, "库存商品列表");
-    else printTable(collectPointers(), true, false);
+    if (warnIfEmpty()) {
+        return;
+    }
+    if (askSort) {
+        displayPagedProducts(sortedPointers(chooseSortMode()), true, "库存商品列表");
+    } else {
+        printTable(collectPointers(), true, false);
+    }
 }
 
 void Inventory::showUserProducts(bool askSort) const {
-    if (warnIfEmpty()) return;
-    if (askSort) displayPagedProducts(sortedPointers(chooseSortMode()), false, "在售商品列表");
-    else printTable(collectPointers(), false, false);
+    if (warnIfEmpty()) {
+        return;
+    }
+    if (askSort) {
+        displayPagedProducts(sortedPointers(chooseSortMode()), false, "在售商品列表");
+    } else {
+        printTable(collectPointers(), false, false);
+    }
 }
 
 void Inventory::interactiveQuery(bool showCost) const {
-    if (warnIfEmpty()) return;
+    if (warnIfEmpty()) {
+        return;
+    }
     std::cout << "1.按货号查询  2.按品名/关键字查询  3.按类别筛选\n";
     int choice = ConsoleUI::inputInt("请选择查询方式：", 1, 3);
     if (choice == 1) {
         const Product* item = findProduct(ConsoleUI::inputInt("请输入商品货号："));
-        if (!item) std::cout << "货号不存在！\n";
-        else printTable({item}, showCost, false);
+        if (!item) {
+            std::cout << "货号不存在！\n";
+        } else {
+            printTable({item}, showCost, false);
+        }
     } else if (choice == 2) {
         auto matches = findProduct(ConsoleUI::inputString("请输入品名或关键字：", false));
-        if (matches.empty()) std::cout << "未找到该商品！\n";
-        else printTable(matches, showCost, false);
+        if (matches.empty()) {
+            std::cout << "未找到该商品！\n";
+        } else {
+            printTable(matches, showCost, false);
+        }
     } else {
         listProducts(ConsoleUI::inputString("请输入类别(食品/饮品/日用品)：", false), showCost);
     }
 }
 
 void Inventory::interactiveModify() {
-    if (warnIfEmpty()) return;
+    if (warnIfEmpty()) {
+        return;
+    }
     Product* item = findProduct(ConsoleUI::inputInt("请输入要修改的商品货号："));
-    if (!item) { std::cout << "货号不存在！\n"; return; }
+    if (!item) {
+        std::cout << "货号不存在！\n";
+        return;
+    }
 
     std::cout << "1.修改进价  2.修改售价  3.修改库存  4.修改品名  5.补货  6.修改扩展属性(" << item->getCategory() << ")\n";
     int choice = ConsoleUI::inputInt("请选择要修改的内容：", 1, 6);
-    if (choice == 1) item->setCostPrice(ConsoleUI::inputDouble("请输入新的进价：", 0.0, 1e9));
-    else if (choice == 2) item->setSellPrice(ConsoleUI::inputDouble("请输入新的售价：", 0.0, 1e9));
-    else if (choice == 3) item->setStock(ConsoleUI::inputInt("请输入新的库存：", 0, 1000000));
-    else if (choice == 4) item->setName(inputTokenNoSpace("请输入新的商品品名：", "品名"));
-    else if (choice == 5) item->restock(ConsoleUI::inputInt("请输入补货数量：", 1, 1000000));
-    else {
+    if (choice == 1) {
+        item->setCostPrice(ConsoleUI::inputDouble("请输入新的进价：", 0.0, 1e9));
+    } else if (choice == 2) {
+        item->setSellPrice(ConsoleUI::inputDouble("请输入新的售价：", 0.0, 1e9));
+    } else if (choice == 3) {
+        item->setStock(ConsoleUI::inputInt("请输入新的库存：", 0, 1000000));
+    } else if (choice == 4) {
+        item->setName(inputTokenNoSpace("请输入新的商品品名：", "品名"));
+    } else if (choice == 5) {
+        item->restock(ConsoleUI::inputInt("请输入补货数量：", 1, 1000000));
+    } else {
         if (auto* food = dynamic_cast<FoodProduct*>(item)) {
             food->setShelfLifeDays(ConsoleUI::inputInt("请输入新的保质期（天）：", 1, 3650));
             char nearCh = ConsoleUI::inputChar("是否设为临期8折商品？(y/n)：");

@@ -14,15 +14,15 @@ SupermarketApp::SupermarketApp()
     : inventory_("inventory.txt"), accountManager_("users.txt"), cart_("cart.txt"), orderManager_("orders.txt") {}
 
 void SupermarketApp::run() {
-    try { inventory_.load(); }
-    catch (const SupermarketException& e) { ConsoleUI::printWarning(std::string("加载库存数据时遇到异常，已跳过异常记录：") + e.what()); }
-    try { accountManager_.loadUsers(); }
-    catch (const SupermarketException& e) { ConsoleUI::printWarning(std::string("加载用户数据时遇到异常，已跳过异常记录：") + e.what()); }
-    try { orderManager_.load(); }
-    catch (const SupermarketException& e) { ConsoleUI::printWarning(std::string("加载历史订单时遇到异常，已跳过异常记录：") + e.what()); }
+    inventory_.load();
+    accountManager_.loadUsers();
+    orderManager_.load();
 
-    if (!inventory_.empty()) ConsoleUI::printSuccess("已加载 " + std::to_string(inventory_.size()) + " 种商品。");
-    else ConsoleUI::printWarning("当前库存为空，请先由管理员录入商品。");
+    if (!inventory_.empty()) {
+        ConsoleUI::printSuccess("已加载 " + std::to_string(inventory_.size()) + " 种商品。");
+    } else {
+        ConsoleUI::printWarning("当前库存为空，请先由管理员录入商品。");
+    }
 
     std::cout << ConsoleUI::titleText("*************************************") << "\n"
               << ConsoleUI::titleText("        欢迎进入超市管理系统         ") << "\n"
@@ -115,19 +115,13 @@ void SupermarketApp::handleUserLogin() {
     currentUser_ = std::move(user);
     ConsoleUI::printSuccess("登录成功！欢迎 " + currentUser_->getUsername() + "！");
     currentUser_->showRoleBanner();
-    try {
-        cart_.load(currentUser_->getUsername());
-    } catch (const SupermarketException& e) {
-        ConsoleUI::printWarning(std::string("读取购物车时出现异常，已重置为空购物车：") + e.what());
-        cart_.clear();
-    }
+    cart_.load(currentUser_->getUsername());
     ConsoleUI::loading();
     ConsoleUI::clear();
 
     runUserSession();
 
-    try { cart_.save(); }
-    catch (const SupermarketException& e) { ConsoleUI::printError(std::string("保存购物车失败：") + e.what()); }
+    cart_.save();
     cart_.clear();
     accountManager_.logout();
     currentUser_.reset();
@@ -360,46 +354,25 @@ void SupermarketApp::checkout() {
         return;
     }
 
-    // 事务执行阶段：先扣库存并落盘，若后续步骤抛出异常则回滚库存与购物车
-    std::vector<std::pair<int, int>> deducted;
-    deducted.reserve(cart_.size());
-    const std::list<CartItem> cartBackup = cart_.getItems();
+    // 3. 扣减库存、更新会员消费（自动升级 VIP）并生成订单小票
+    for (const auto& item : cart_.getItems()) {
+        inventory_.purchaseProduct(item.getProductId(), item.getQuantity());
+    }
+    inventory_.save();
+
     const std::string buyerName = currentUser_ ? currentUser_->getUsername() : "guest";
-    std::unique_ptr<User> updatedUser;
-    Order order;
-    bool inventorySaved = false;
-
-    try {
-        for (const auto& item : cart_.getItems()) {
-            inventory_.purchaseProduct(item.getProductId(), item.getQuantity());
-            deducted.emplace_back(item.getProductId(), item.getQuantity());
-        }
-        inventory_.save();
-        inventorySaved = true;
-        if (currentUser_) updatedUser = accountManager_.recordPurchase(buyerName, payable);
-        order = orderManager_.createOrder(buyerName, std::move(orderItems), originalTotal, payable);
-        cart_.clear();
-        cart_.save();
-    } catch (...) {
-        for (const auto& entry : deducted) {
-            if (Product* p = inventory_.findProduct(entry.first)) p->restoreStock(entry.second);
-        }
-        if (inventorySaved) {
-            try { inventory_.save(); } catch (...) {}
-        }
-        if (cart_.isEmpty() && !cartBackup.empty()) {
-            for (const auto& item : cartBackup) cart_ += item;
-        }
-        throw;
-    }
-
-    if (currentUser_ && updatedUser) {
+    if (currentUser_) {
         std::string prevRole = currentUser_->getRoleCode();
-        currentUser_ = std::move(updatedUser);
-        if (prevRole != "VIP" && currentUser_->getRoleCode() == "VIP") {
-            ConsoleUI::printSuccess("恭喜您累计消费达到升级条件，已自动升级为：" + currentUser_->getRoleName() + "！");
+        currentUser_ = accountManager_.recordPurchase(buyerName, payable);
+        if (currentUser_ && prevRole != "VIP" && currentUser_->getRoleCode() == "VIP") {
+            ConsoleUI::printSuccess("恭喜您累计消费达到升级条件，已自动升级为：" +
+                                    currentUser_->getRoleName() + "！");
         }
     }
+
+    Order order = orderManager_.createOrder(buyerName, std::move(orderItems), originalTotal, payable);
+    cart_.clear();
+    cart_.save();
 
     order.printReceipt();
     std::cout << "找零：" << ConsoleUI::formatMoney(pay - payable) << " 元\n";

@@ -64,14 +64,17 @@ void ShoppingCart::save() const {
     }
 
     std::ofstream ofs(filePath_, std::ios::trunc);
-    if (!ofs.is_open()) throw FileIOException("无法打开购物车文件进行写入: " + filePath_);
+    if (!ofs.is_open()) {
+        throw FileIOException("无法打开购物车文件进行写入: " + filePath_);
+    }
     ofs << std::fixed << std::setprecision(2);
-    for (const auto& rec : otherRecords)
+    for (const auto& rec : otherRecords) {
         ofs << rec.user << ' ' << rec.id << ' ' << rec.name << ' ' << rec.price << ' ' << rec.quantity << '\n';
-    for (const auto& item : items_)
+    }
+    for (const auto& item : items_) {
         ofs << ownerUsername_ << ' ' << item.getProductId() << ' ' << item.getProductName() << ' '
             << item.getUnitPrice() << ' ' << item.getQuantity() << '\n';
-    if (!ofs.good()) throw FileIOException("写入购物车文件失败: " + filePath_);
+    }
 }
 
 void ShoppingCart::addItem(int productId, const std::string& productName, double unitPrice, int quantity, int availableStock) {

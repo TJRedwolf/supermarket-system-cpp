@@ -96,15 +96,12 @@ void OrderManager::load() {
 
 Order OrderManager::createOrder(const std::string& username, std::vector<OrderItem> items,
                                 double originalTotal, double finalTotal) {
-    if (username.empty()) throw InvalidInputException("订单用户名不能为空！");
-    if (items.empty()) throw InvalidInputException("订单商品明细不能为空！");
-    if (originalTotal < 0.0 || finalTotal < 0.0) throw InvalidInputException("订单金额不能为负数！");
-
     Order order(generateOrderId(), currentTimestamp(), username, std::move(items), originalTotal, finalTotal);
     std::ofstream ofs(filePath_, std::ios::app);
-    if (!ofs.is_open()) throw FileIOException("无法打开订单文件进行追加写入: " + filePath_);
+    if (!ofs.is_open()) {
+        throw FileIOException("无法打开订单文件进行追加写入: " + filePath_);
+    }
     writeOrderBlock(ofs, order);
-    if (!ofs.good()) throw FileIOException("追加写入订单文件失败: " + filePath_);
     orders_.push_back(order);
     return order;
 }
@@ -193,8 +190,6 @@ std::string OrderManager::generateOrderId() const {
 }
 
 void OrderManager::writeOrderBlock(std::ostream& os, const Order& order) {
-    const auto oldFlags = os.flags();
-    const auto oldPrec = os.precision();
     os << std::fixed << std::setprecision(2)
        << "ORDER " << order.getOrderId() << ' ' << order.getUsername() << ' '
        << order.getOriginalTotal() << ' ' << order.getFinalTotal() << ' ' << order.getSavedAmount() << ' '
@@ -204,8 +199,6 @@ void OrderManager::writeOrderBlock(std::ostream& os, const Order& order) {
            << (item.category.empty() ? "其他" : item.category) << ' '
            << item.unitPrice << ' ' << item.quantity << ' ' << item.lineTotal << '\n';
     }
-    os.flags(oldFlags);
-    os.precision(oldPrec);
 }
 
 } // namespace supermarket

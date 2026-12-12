@@ -38,7 +38,6 @@ public:
 
     void restock(int amount);
     void deductStock(int amount);
-    void restoreStock(int amount);
 
     double getStockCost() const noexcept { return costPrice_ * static_cast<double>(stock_); }
     double getStockValue() const noexcept { return sellPrice_ * static_cast<double>(stock_); }

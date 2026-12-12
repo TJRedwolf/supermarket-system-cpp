@@ -31,9 +31,12 @@ void AccountManager::loadUsers() {
 
 void AccountManager::saveUsers() const {
     std::ofstream ofs(filePath_, std::ios::trunc);
-    if (!ofs.is_open()) throw FileIOException("无法打开用户文件进行写入: " + filePath_);
-    for (const auto& user : users_) ofs << user->serialize() << '\n';
-    if (!ofs.good()) throw FileIOException("写入用户文件失败: " + filePath_);
+    if (!ofs.is_open()) {
+        throw FileIOException("无法打开用户文件进行写入: " + filePath_);
+    }
+    for (const auto& user : users_) {
+        ofs << user->serialize() << '\n';
+    }
 }
 
 bool AccountManager::registerUser(const std::string& username, const std::string& password, bool isAdmin) {
